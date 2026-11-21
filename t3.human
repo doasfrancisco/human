@@ -1,0 +1,16 @@
+::: 1
+# UDPATE
+[t3 update --yes](abs:UPDATE_T3.md#Update)
+
+# PREVIOUS UPDATE STEPS
+[until 2026-11-13, with npm and the hand-made t3.service](abs:UPDATE_T3.md#Previous update steps):
+    use [same t3.service node version from nvm](abs:UPDATE_T3.md#Use the node of t3.service)
+    [install the newest t3](abs:UPDATE_T3.md#Install the newest t3) with npm install -g t3@latest
+    [check with npm ls -g t3](abs:UPDATE_T3.md#Check the installed version) that the new version is installed
+    [restart t3.service with a one-time systemd timer](abs:UPDATE_T3.md#Restart t3.service):
+        sudo systemd-run --on-active=20 /bin/systemctl restart t3.service
+
+    [after the restart, check](abs:UPDATE_T3.md#Check after the restart):
+        systemctl status t3.service shows active (running)
+        logs with no error
+:::

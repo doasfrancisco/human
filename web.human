@@ -1,0 +1,371 @@
+::: 1
+# RULES
+
+from paper design, "human" project, "main" page. follow the design's logic from "main" if it makes sense with the abstractions.
+
+[web is in ~/.human](abs:compiler/cli/human/__init__.py#deploy_reader)
+if link to web clicked and project id not in [the list of projects in ~/.human/projects.json](abs:compiler/cli/human/__init__.py#read_projects):
+    show error
+
+
+[# UI](abs:compiler/cli/human/reader/web.html#style)
+use designs:
+    "web: read file"
+    "web: human onboarding":
+        the arrow of a new change floats slowly up and down; it takes no click
+    "web phone: file open"
+    "web phone: file tree"
+
+font is SF Pro, the San Francisco font of Apple. If not apple device, use typewriter font.
+[syntax highlight](abs:compiler/cli/human/reader/web.html#colours) for code files using shiki 4.5.0
+
+side and vertical scroll: no bar.
+the save button appears in an animation, on the right of compile. if clicked: [file saves](abs:compiler/cli/human/reader/web.html#save).
+
+a redraw of the same file [keeps the page where you had scrolled it](abs:compiler/cli/human/reader/web.html#render), so the words stay under your eyes. 
+
+if click on a header:
+    folds or unfolds that abstraction.
+
+if on a narrow screen:
+    the words keep their size when you read and when you write.
+    sideway scroll at furthest at the bottom
+    [the burger button opens the tree](abs:compiler/cli/human/reader/web.html#drawer)
+
+
+
+# WEB FILES SYNC
+
+server:
+    [keeps file list on memory and stamp for each folder](abs:compiler/cli/human/__init__.py#Sweep) 
+
+    if answer is more than 1kb and the browser allows it: [sends file info compressed to browser](abs:compiler/cli/human/__init__.py#send_body)
+    while server running:
+        [server writes to human/server/serve.log](abs:compiler/cli/human/__init__.py#cmd_serve)
+        keeps the connection open for the next request. if no request in 30 seconds: closes it
+
+    if human.json requested with the etag of its last list:
+        reads files and folders whose stamp changed
+        for each human/human_<name>.json: [adds its stamp](abs:compiler/cli/human/__init__.py#map_stamps) 
+    
+        if new list etag == etag received: answer "not changed"
+        else: answer file list and its http etag 
+
+    if file requested with its last-modified date:
+        if file same after date: answer "not changed"
+        else: [answer the file with its http last-modified date](abs:compiler/cli/human/__init__.py#send_static)
+
+
+web at start, in parallel:
+    [requests server the human.json](abs:compiler/cli/human/reader/web.html#loadList)
+    for each human file: request server <name>.human and its [links metadata](abs:compiler/cli/human/reader/web.html#loadMeta) from human/human_<name>.json
+
+every 5 seconds [web requests server the human.json](abs:compiler/cli/human/reader/web.html#refreshFiles) and sends the etag of its last list:
+    if "not changed" or the new list is empty: skip
+    if a file is new or deleted: [update the tree](abs:compiler/cli/human/reader/web.html#buildTree)
+        if the open file is deleted: open the first file
+    if the open file changed: keep it open and update it
+    if the stamp of a human/human_<name>.json changed:
+        [update without a reload](abs:compiler/cli/human/reader/web.html#redrawEdited)
+
+
+web every three seconds:
+    [web requests the server](abs:compiler/cli/human/reader/web.html#pollQueue):
+        watch events still waiting
+        [abstractions not compiled yet](abs:compiler/cli/human/cmd_watch.py#pending)
+    if nothing changed: skip
+    [show "compiling"](abs:compiler/cli/human/reader/web.html#queuedMark) beside each abstraction that has an event
+    
+
+
+[# FILE TREE](abs:compiler/cli/human/reader/web.html#main)
+
+doesn't show human/ folder
+[empty folders show](abs:compiler/cli/human/reader/web.html#treePaths)
+a left click on a file opens that file:
+    if the server refuses: [show warning on top of the reader](abs:compiler/cli/human/reader/web.html#noticeHtml).
+
+
+use designs:
+    "web: read file"
+    "web: read human file, delete abstraction"
+    "web: new file"
+    
+if file is not saved: 
+    [show yellow dot](abs:compiler/cli/human/reader/web.html#markWaiting). 
+if .human file has not compiled mark:
+    show purple dot
+if dot shows:
+    if file inside folder:
+        show dot at the top folded folder level
+        if file level: show dot at file
+
+
+
+## CREATE FILE
+
+use design:
+    "web: new file"
+
+in file tree, if right clicked on the files, a folder or empty space:
+    [opens list with option](abs:compiler/cli/human/reader/web.html#menuAt): "create file" 
+    if "create file" clicked:
+        [a new file box opens](abs:compiler/cli/human/reader/web.html#newOpen). its name field is empty and shows a grey example name
+
+        if a folder was right clicked: the box is the first row in that folder. file location is the folder
+        if a file was right clicked: the box is under that file. file location is same folder
+        if empty space was right clicked: the box is under the last row. file location is the folder of the last row
+    
+        if name field filled, valid and enter pressed:
+            [refuse if](abs:compiler/cli/human/__init__.py#new_file):
+                path is out of project
+                new file is in human/
+                file already exists
+
+            [send to server request to make file](abs:compiler/cli/human/reader/web.html#makeNamed)
+            open new file
+pressing escape or clicking anywhere [closes the box](abs:compiler/cli/human/reader/web.html#newClose) or the list.    
+
+
+
+[# FILE](abs:compiler/cli/human/reader/web.html#open)
+
+use designs:
+    "web: read human file, delete abstraction"
+    "web: read file"
+    "web: empty human"
+    "web: abstraction link closed"
+
+if file clicked:
+    [request file and show file](abs:compiler/cli/human/reader/web.html#loadText)
+
+    if other file opened: the text written stays in browser storage
+
+    if .human file
+        show the abstractions [in order](abs:compiler/cli/human/reader/web.html#sorted):
+            abstraction shows above each abstraction that links to it
+            abstraction that no abstraction links goes last
+            if two abstractions have the same level: the one with earlier lines shows first
+
+        if first time opened:
+            the first abstraction that no abstraction links to starts opened
+            others start folded
+        else:
+            open with previous:
+                abstractions left open
+                scrolled level
+
+        for each abstraction link:
+            if muted: show it muted
+            if locked: show it locked
+            if failed: show it failed
+            if copying: show the percent of the download
+
+
+
+[# FILE EDITOR](abs:compiler/cli/human/reader/web.html#startEdit)
+
+use designs:
+    "web: abstraction link closed"
+    "web: write abstraction link"
+    "web: abstraction link card"
+    "web: abstraction link card, failed"
+    "web: abstraction link card, locked"
+    "web: edit abstraction link"
+    "web: create abstraction warning refusal"
+
+    "web: read human file, delete abstraction"
+    "web: confirm delete abstraction"
+    "web: empty human"
+    "web: read human file, delete abstraction"
+
+[file text can be edited](abs:compiler/cli/human/reader/web.html#editorHtml)
+the text written is [kept in browser storage](abs:compiler/cli/human/reader/web.html#storeTyped) until save or until text changes in disk
+
+if text clicked: [show caret where clicked](abs:compiler/cli/human/reader/web.html#caretAt)
+
+if tab pressed while writing
+  [four spaces are typed where the caret is](abs:compiler/cli/human/reader/web.html#edIndent)
+  if lines are selected:
+    each line moves four spaces right
+  if shift + tab, move the line, or each selected line, four spaces left.
+
+if .human:
+    use designs:
+        "web: link highlighted text"
+        "web: link highlighted text, choose target"
+
+    if right click on text highlighted:
+        show option  "link abstraction"
+        if clicked: [the edit link card opens under the text](abs:compiler/cli/human/reader/web.html#openEditCard)
+            the words field holds the highlighted text
+            the target field is empty and [lists abstraction links and files that match the words](abs:compiler/cli/human/reader/web.html#candidates)
+            if a target is chosen and apply clicked: [the highlighted text becomes an abstraction link](abs:compiler/cli/human/reader/web.html#edApply)
+        if escape or click away: close. the text stays plain
+
+    abstraction links show only their text
+    if an abstraction link is typed and space is pressed: [it becomes an abstraction link](abs:compiler/cli/human/reader/web.html#acceptTyped)
+
+    if clicked or caret in abstraction link:
+        [show link card](abs:compiler/cli/human/reader/web.html#showCard) design from "web: abstraction link card"
+        if edit: the card shows the words and the target. the target field lists the matching files, abstractions and urls
+        if unlink: [the words stay as plain text](abs:compiler/cli/human/reader/web.html#unlinkEl)
+
+
+    if right click on abstraction header:
+        if "delete abstraction" clicked:
+            [show confirmation](abs:compiler/cli/human/reader/web.html#deleteOpen)
+            if "delete": [delete the abstraction](abs:compiler/cli/human/reader/web.html#deleteSend)
+            if cancel or escape: close
+
+
+
+if text edited:
+    [show save button](abs:compiler/cli/human/reader/web.html#header)
+
+if [save clicked](abs:compiler/cli/human/reader/web.html#save) or ctrl + s:
+    [refuse if](abs:compiler/cli/human/cmd_watch.py#refuse_path):
+        file location is human/
+        abstraction is deleted and another abstraction links to it
+
+    send [json request](abs:compiler/cli/human/__init__.py#read_body) to server
+    [server writes file](abs:compiler/cli/human/cmd_watch.py#save_writing)
+    if cli refuses: refuse
+
+    if refused:
+        [show the reason](abs:compiler/cli/human/reader/web.html#refusal)
+        keep the text written
+        write the refusal and the time to serve.log
+
+    [if windows: do not show terminal window](abs:compiler/cli/human/cmd_watch.py#run_cli)
+
+    if abstraction is deleted: 
+        replace not compiled mark with delete mark
+
+    if .human file or an abstraction links to file saved:
+        [mark .human file as not compiled](abs:compiler/cli/human/cmd_watch.py#mark_text)
+
+[show compile button](abs:compiler/cli/human/reader/web.html#header)
+
+
+
+# OPEN ABSTRACTION LINK
+
+use designs:
+    "web: abstraction link card"
+    "web: pin jump highlight"
+    "web: open abstraction link"
+    "web: open abstraction link, iframe"
+    "web: open abstraction link, iframe, log in"
+    "web: abstraction link card, locked"
+
+
+if the target in the link card is clicked, or ctrl + click on the link or cmd + click:
+    [keep the place left](abs:compiler/cli/human/reader/web.html#keepPlace): the file, the abstractions open in it and the scroll position
+
+    if the link is muted: open nothing
+    else if the link is locked:
+        link card shows:
+            the target,
+            "locked",
+            "the source needs a login",
+            "log in"
+            edit
+            unlink
+        if "log in" clicked:
+            [run human login](abs:compiler/cli/human/__init__.py#start_login) <link>
+            [show the short code, a copy button and the url](abs:compiler/cli/human/reader/web.html#drawLogin)
+            when the login ends:
+                [run human fetch](abs:compiler/cli/human/__init__.py#fetch_link) <link> 
+                if it works: open abstraction link
+            if the code expires: show "the code expired" and "log in"
+
+    else if the link is failed:
+        link card shows:
+            the target, 
+            "failed", 
+            the reason, 
+            "fetch again"
+            edit 
+            unlink
+        if "fetch again" clicked: 
+            [run human fetch](abs:compiler/cli/human/reader/web.html#fetchAgain) <link>. 
+            if it fails: show reason
+            else: open the abstraction link
+
+    else: [open the abstraction link](abs:compiler/cli/human/reader/web.html#openTarget)
+
+if back button of the browser, alt and left, the back button of the mouse, or a swipe back on a phone, pressed: 
+    [return to the previous place kept](abs:compiler/cli/human/reader/web.html#goPlace).
+if forward button, or alt and right pressed, return to the next place kept.
+
+open abstraction link = 
+    #LOCAL
+    if the target is in the project:
+        if a .human or code file:
+            [open it in the reader](abs:compiler/cli/human/reader/web.html#goLocal)
+            if the link has an abstraction id: [unfold that abstraction, scroll to it and light it for a moment](abs:compiler/cli/human/reader/web.html#jump)
+            if the link has a piece: [scroll to the lines of the piece and light them for a moment](abs:compiler/cli/human/reader/web.html#flashPiece)
+            stop    
+
+    run human fetch <link>
+    if the link becomes locked or failed: show its link card. stop
+    
+    [open the abstraction path in the panel](abs:compiler/cli/human/reader/web.html#openPanel)
+    if the target is a downloaded abstraction: the panel is read only
+
+    [the head of the panel shows](abs:compiler/cli/human/reader/web.html#panelHead):
+        name, type, size and path or url
+    [the foot of the panel shows](abs:compiler/cli/human/reader/web.html#panelFoot):
+        abstraction link and its current hash            
+
+    # IMAGE, PDF, VIDEO, AUDIO
+    if a browser can show the abstraction: 
+        [render it](abs:compiler/cli/human/reader/web.html#mediaHtml)
+
+    # GIT + FOLDER WITH FILES
+    else if git repository, folder or a .human file or code file:
+        show in panel:
+            left: [the file tree of the target](abs:compiler/cli/human/reader/web.html#panelTree)
+            middle: the editor. open the "open" file of the manifest, else the first .human, else the first code file
+            if a file in the tree is clicked: open it in the editor panel
+
+    else: show "[the browser cannot show this file](abs:compiler/cli/human/reader/web.html#noShowHtml)" and a download button
+                
+    # IFRAME
+    if the manifest has an iframe link:
+        show in panel:
+            right: [the iframe link in a sandbox frame](abs:compiler/cli/human/reader/web.html#frameStart)
+        
+        accept a message only from that frame and from the origin of the iframe link
+        if the page sends "ready": [show the frame](abs:compiler/cli/human/reader/web.html#frameReady)
+        if the page sends "login", or nothing in 5 seconds:
+            [the server sends a POST with the token to the iframe link](abs:compiler/cli/human/__init__.py#iframe_url)
+            if the POST gets 401:
+                frame bar shows "login needed"
+                [the frame shows](abs:compiler/cli/human/reader/web.html#frameLogIn) "log in". if clicked:
+                    run human login <iframe link> --iframe
+                    show the short code, a copy button and the url
+                    when the login ends: send the POST again
+            else: load the signed url in the frame
+
+            
+    if escape or close clicked: [close the panel](abs:compiler/cli/human/reader/web.html#closePanel)
+
+
+
+
+
+##  COMPILATION REQUEST
+if [compile button pushed](abs:compiler/cli/human/reader/web.html#compile):
+    save file
+
+    preprocess abstraction links # preprocessor.human
+
+    if an abstraction link of the file is muted, locked or failed: stop
+
+    for each not compiled mark of the file:
+        [append one compilation event](abs:compiler/cli/human/cmd_watch.py#compile_saved)
+    
+    ai harness compiles # compilation.human
+:::

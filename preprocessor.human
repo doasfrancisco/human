@@ -1,0 +1,41 @@
+::: 1
+# PREPROCESSOR
+
+if serve, sync, watch: [read every abstraction link of the project](abs:compiler/cli/human/preprocessor.py#read_project)
+else if a .human file is opened or its compile button is pushed: [read the abstraction links of that file](abs:compiler/cli/human/preprocessor.py#read_file)
+else if abstraction link is opened: [read the abstraction link](abs:compiler/cli/human/preprocessor.py#read_link)
+
+read abstraction link = 
+    if the target is not found: the abstraction link is muted. skip    
+
+    if the abstraction links [make a cycle](abs:compiler/cli/human/preprocessor.py#find_cycles):
+        the links in the cycle become failed with reason "cycle"
+
+
+    if project file: [read its stamp](abs:compiler/cli/human/preprocessor.py#local_current). if the stamp changed: read its hash
+    
+    if https:
+        if token expired: [get a new one with the refresh token](abs:compiler/cli/human/credentials.py#refresh)
+        if token exists in ~/.human/credentials for the abstraction link: [send it in the Authorization header](abs:compiler/cli/human/credentials.py#bearer)
+        
+        [send HEAD](abs:compiler/cli/human/preprocessor.py#head)
+        if 401: the abstraction link is locked. skip
+        if 403: the abstraction link is failed, with the reason "refused". skip
+        if no Human-Hash header: the abstraction link is failed with the reason "no human hash". skip
+        [the Human-Hash becomes the current hash](abs:compiler/cli/human/preprocessor.py#read_url)
+
+    if git: [get the hash of the commit with git ls-remote](abs:compiler/cli/human/preprocessor.py#ls_remote).
+
+    if HEAD or git ls-remote gets no answer: [try again once](abs:compiler/cli/human/preprocessor.py#read_git). if no answer again: the abstraction link is failed, with the reason "no answer". skip
+
+    if current hash is different from the hash at the last compile:
+        [the abstraction link is changed](abs:compiler/cli/human/preprocessor.py#apply)
+        if the current hash is new:
+            for each abstraction that holds the link:
+                if the abstraction has a link changed mark not sent to the ai harness yet:
+                    [add link to mark](abs:compiler/cli/human/cmd_watch.py#mark_link)
+                else if add mark to human/server/not_compiled.json:
+                    link changed, the file, the abstraction id, abstraction links
+
+    [saves the metadata and the state](abs:compiler/cli/human/protocol.py#update_meta) in human/human_<name>.json
+:::

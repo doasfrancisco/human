@@ -1,0 +1,235 @@
+::: 1
+# HUMAN PROTOCOL
+
+<name>.human:
+    a text file
+    has two primitives: text and abstraction links
+    [abstraction](abs:compiler/cli/human/protocol.py#parse):
+        in .human file starts with "::: <id>", stops at a line ":::"
+        
+        [text] (abstraction link)
+        [abstraction link](abs:compiler/cli/human/protocol.py#parse_link):
+            [file path starts at the project root](abs:compiler/cli/human/protocol.py#local_path)
+
+            abs:<url standard (RFC 3986)>
+            abs:<file>#<optional piece>
+            abs:<human file>#<optional abstraction id>
+            abs:<git repository url>@<optional branch>
+
+            piece:
+                code file: the name of a function or a class
+                .md: a heading
+                
+
+[manifest.json](abs:compiler/cli/human/protocol.py#read_manifest):
+    at the root of the abstraction downloaded zip
+    structure:
+        version
+        name
+        open (optional): <file the editor opens first>
+        iframe (optional)
+
+
+[abstraction link states](abs:compiler/cli/human/preprocessor.py#apply):
+    lit: the target exists and its current hash is the hash at the last compile
+    changed: the current hash is not the hash at the last compile
+    copying: [human fetch downloads the target now](abs:compiler/cli/human/fetch.py#fetch)
+    muted: the target is gone. the file is not on disk, the url answers "not found", the abstraction id or the piece is not in the file
+    failed:
+        reasons:
+            no answer: the preprocessor got no answer
+            refused: the source refused
+            no human hash: the answer has no Human-Hash header
+            [unsafe zip](abs:compiler/cli/human/protocol.py#check_zip): a path in the zip has "..", is absolute or is a symlink
+            no manifest: the zip has no manifest.json at its root
+            download stopped
+            [cycle](abs:compiler/cli/human/preprocessor.py#find_cycles): the abstraction links make a cycle
+    locked: source answers 401
+
+
+[human.json holds](abs:compiler/cli/human/protocol.py#write_files):
+    file paths
+    project id
+
+human/human_<name>.json:
+    for each line: [metadata for one abstraction link](abs:compiler/cli/human/protocol.py#sync_meta) of <name>.human
+    metadata:
+        structure:
+            the path adress in the project or a url
+            type
+            file name
+            abstraction size
+            state: lit, changed, copying, muted, locked or failed
+            if failed: the reason and how many tries
+            hash at the last compile,
+            download abstaction hash,
+            current hash: file hash, human hash or the git hash
+
+
+
+# COMMANDS
+
+human --version: 
+    [prints the human version](abs:compiler/cli/human/__init__.py#main)
+
+
+[human fetch](abs:compiler/cli/human/fetch.py#cmd_fetch) <link>:
+
+    if local file:
+        [print the path](abs:compiler/cli/human/fetch.py#fetch_local). stop
+
+    [downloaded abstraction location](abs:compiler/cli/human/protocol.py#abs_location):
+        git: human/abs/<site>/<repo>@<branch>
+        https: human/abs/<site>/<abstraction link path>
+
+
+    while download: [the abstraction link is copying](abs:compiler/cli/human/fetch.py#fetch)
+    if the download stops: the link is failed with reason "download stopped"
+    
+    if git: 
+        [get the last commit hash with git ls-remote](abs:compiler/cli/human/preprocessor.py#ls_remote)
+        current hash becomes the last commit hash
+        if the current hash is the download abstraction hash: print the path and "[cached](abs:compiler/cli/human/fetch.py#cached)". stop
+        if not cloned: [clone the branch](abs:compiler/cli/human/fetch.py#get_git) in download abstraction location
+        else: [pull the branch](abs:compiler/cli/human/fetch.py#get_git)
+
+    if https:
+        if token expire: [get a new one with the refresh token](abs:compiler/cli/human/credentials.py#refresh)
+        if token for abstraction link exist in ~/.human/credentials: [send it in the Authorization header](abs:compiler/cli/human/credentials.py#bearer)
+        [send HEAD](abs:compiler/cli/human/preprocessor.py#head) 
+        if 401: the link is locked. stop
+        [if no Human-Hash header](abs:compiler/cli/human/preprocessor.py#read_url): the link is failed, with the reason "no human hash". stop
+
+        the Human-Hash becomes the current hash
+        if the current hash is downloaded abstraction hash: print the path and "cached". stop
+        
+        [send GET to download](abs:compiler/cli/human/fetch.py#download) with token in authorization header
+        [unzip the download into a temporary folder](abs:compiler/cli/human/protocol.py#safe_extract) human/abs/<hash>
+        if a path in the zip has "..", is absolute or is a symlink: the link is failed, with the reason "[unsafe zip](abs:compiler/cli/human/protocol.py#check_zip)". stop
+        if the zip has [no manifest](abs:compiler/cli/human/protocol.py#read_manifest).json at its root: the link is failed, with the reason "no manifest". stop
+
+        [temporary folder replaces the downloaded abstraction](abs:compiler/cli/human/fetch.py#get_url)
+
+    [the current hash becomes the downloaded abstraction hash](abs:compiler/cli/human/fetch.py#finish)
+    print the path
+
+
+[human login](abs:compiler/cli/human/login.py#cmd_login) <link> [--iframe]:
+    if --iframe: [send a POST with no token to the link](abs:compiler/cli/human/login.py#probe)
+    else: send HEAD to the link.
+
+    if no 401: print "no login needed". stop
+
+    [find the login server from the WWW-Authenticate header](abs:compiler/cli/human/login.py#resource_metadata_url) # RFC 9728, RFC 8414
+    send a POST with client_id "human" to [device_authorization_endpoint](abs:compiler/cli/human/login.py#server_metadata) # RFC 8628
+    print the short code and the url
+    until the user approves or the code expires:
+        [send a POST to token_endpoint every interval seconds](abs:compiler/cli/human/login.py#flow)
+    under the site of the link [save the token and the refresh token in ~/.human/credentials](abs:compiler/cli/human/credentials.py#save)
+
+
+
+[human init](abs:compiler/cli/human/__init__.py#cmd_init):
+    [find the project root that holds human/human.json](abs:compiler/cli/human/helpers.py#find_root_or_none).
+    if none:
+        current folder is the project root.
+        create human/
+
+    for all folders in project root:
+        continue if:
+            .git, node_modules, __pycache__, .venv, venv, build, dist, .idea, .vscode
+            human/ folder
+            nested folder holding another human/human.json
+            files in the ignore list in human.json
+        [write file paths to human/human.json](abs:compiler/cli/human/protocol.py#write_files)
+
+    if no project id: make a random one and write to human/human.json
+    if no human/abs/.gitignore: write it with "*"
+    if no .human file: create empty <project_root_name>.human
+
+    [runs human serve](abs:compiler/cli/human/__init__.py#serve_away)
+
+[human serve](abs:compiler/cli/human/__init__.py#cmd_serve):
+    [find the project root that holds human/human.json](abs:compiler/cli/human/helpers.py#find_root)         
+    if server not started:
+        start the server
+        stop and print reason and logs if:
+            port already in use
+            [server doesn't answer in ten seconds](abs:compiler/cli/human/__init__.py#serve_away)
+            [human/human.json has no project id](abs:compiler/cli/human/helpers.py#project_id)
+    else if server already runs on any port:
+        [send the running server the project root path](abs:compiler/cli/human/__init__.py#hand_over).
+        [server adds the project](abs:compiler/cli/human/__init__.py#add_project)
+
+    #backward compatibility
+    [migrate project root human/](abs:compiler/cli/human/migrate.py#migrate):
+        
+        if old human/project.json:
+            [becomes a human file named after the project folder](abs:compiler/cli/human/migrate.py#Migration). 
+        
+        if human file text lives in human/human_<name>.json:
+            [each abstraction moves to <name>.human location saved in human.json](abs:compiler/cli/human/migrate.py#Migration) 
+            with its own ::: <id> block
+
+        #old human file model
+        for each explanation_<path>.json or abstraction_<path>.json:
+            [become <path>.human beside its code file](abs:compiler/cli/human/migrate.py#Migration)
+            for each abstraction:
+                a ::: <id> block
+                abstraction text goes in as text
+                if pin looks like [words] (<piece>):
+                    they become [words] (abs:<path>#<piece>)
+                if pin looks like [words] (e<id>:<words>):
+                    they become [words] (abs:<path>#<piece>) where the piece is what <words> in abstraction <id> of this map points at
+
+        if any old file was migrated:
+            for each abstraction in the .human files made by migration:
+                if pins look like [words] (<file>:<piece>):
+                    they become [words] (abs:<file>#<piece>)
+                if pins look like [words] (<file>:e<id>:<words>):
+                    they become [words] (abs:<file>#<piece>) where the piece is what <words> in abstraction <id> of <file> points at
+                if pins look like [words] (<file>):
+                    they become [words] (abs:<file>)
+            for each explanation_<path>.json and abstraction_<path>.json: delete
+
+        if human/human_<name>.json has abstraction text: remove it
+        
+
+
+
+    [printing the localhost web link](abs:compiler/cli/human/__init__.py#print_links)
+    if not windows:
+        [bind tailnet](abs:compiler/cli/human/__init__.py#cmd_serve)
+        [print the tailnet line](abs:compiler/cli/human/__init__.py#print_links)
+
+
+[human watch](abs:compiler/cli/human/cmd_watch.py#cmd_watch):
+    [print once recommendation to no pipeline filter](abs:compiler/cli/human/cmd_watch.py#cmd_watch),
+    
+    [continously prints the compilation events queue](abs:compiler/cli/human/cmd_watch.py#cmd_watch)
+    for each event not finished:
+        print event json line
+        if event printed before:
+            [print event as "maybe_started":true](abs:compiler/cli/human/cmd_watch.py#cmd_watch),
+  
+    if --once: 
+        [prints once events waiting now and returns](abs:compiler/cli/human/cmd_watch.py#cmd_watch).
+
+
+[human ack](abs:compiler/cli/human/cmd_watch.py#cmd_ack) <event_number>:
+    stop if the event is marked done or does not exist
+    
+    for each event up to <event_number>:
+        [mark done the compilation events in human/server/cursor.json](abs:compiler/cli/human/cmd_watch.py#write_cursor)
+        [remove the mark from human/server/not_compiled.json](abs:compiler/cli/human/cmd_watch.py#write_marks)
+    
+    for each abstraction link in the event:
+        [keeps a snapshot](abs:compiler/cli/human/protocol.py#write_snapshot) of the downloaded abstraction, or the local file, in human/snapshots/<site or "local">/<path>@<current hash>
+        [the hash at the last compile becomes the current hash](abs:compiler/cli/human/protocol.py#settle_rows).
+        the abstraction link state becomes lit
+    prints "event <number> done" and how many events wait
+
+
+[human sync](abs:compiler/cli/human/sync.py#cmd_sync) <file> [<file> ...] [--source <file>#<abstraction id> ...]:
+    syncs #sync.human
+:::

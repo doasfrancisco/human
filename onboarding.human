@@ -1,0 +1,19 @@
+::: 1
+# ONBOARDING
+
+if user runs human skill and project has no human/:
+    ai harness run human init
+
+    if codebase exists: ai harness writes human code for the project and a new non-breaking change
+    else: ai harness writes human code for new interesting project
+
+show animation:
+    a green handwritten looking arrow and a "This is human code" floats and points to the new written code
+    [highlight the green compile button](abs:compiler/cli/human/reader/web.html#showTip).
+if click away, text edited or compile button clicked: the animation goes away
+
+if user requests code to ai harness by chat and doesn't use human editor:
+    [ai harness refuses](abs:compiler/cli/human/skills/human/SKILL.md)
+    shows the reader link
+    explains shortly how human works
+:::

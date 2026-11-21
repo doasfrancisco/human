@@ -1,438 +1,75 @@
-{
-  "code_file": "web",
-  "explanations": [
-    {
-      "id": 1,
-      "block": "web",
-      "block_lines": [],
-      "text": "# RULES\nfrom paper design, \"human\" project, \"main\" page. follow the design's logic from \"main\" if it makes sense with the abstractions.\n\n\n[# THE FILE TREE](compiler/cli/human/reader/web.html:main)\n\ndoesn't show human/ folder\n[empty folders show](compiler/cli/human/reader/web.html:treePaths)\na left click on a file opens that file:\n    if the server refuses: show warning on top of the reader.\n\n\n\nuse designs:\n    \"web: read file\"\n    \"web: read file, abstractions\"\n    \"web: new file\"\n    \n    if file has an abstraction not saved: \n        show the yellow dot. \n        if file or abstraction saved: the dot goes out \n    if file hasn't been compiled:\n        [show small purple dot](compiler/cli/human/reader/web.html:markWaiting) at the left of its row. \n        if file or abstraction compiled: the dot goes out \n    if dot shows:\n        [if file inside folder, for each level: also show dot at the folder level](compiler/cli/human/reader/web.html:markWaiting)\n\n\n    if a right click on the files, a folder or empty space:\n      opens a list with option: \"create file\" \n      if clicked:\n        the new file box stands under the row you right clicked, or under the last row when you clicked empty space.\n        if empty space, the last row gives the folder: the root, or the folder it stands in.\n    \n        enter [asks the server to make that file inside that folder](compiler/cli/human/reader/web.html:makeNamed)\n        if human:\n          the box takes the bare name \n          the folder is the place it shows in \n          it makes a human file, an abstraction with no code under it. \n      pressing escape or clicking anywhere closes the box or the list.    \n\n\n\n[# FILE](compiler/cli/human/reader/web.html:open)\n\nuse designs:\n    \"web: read file\"\n    \"web: empty human\"\n\nif non human file has no abstraction and is opened: \n    [request first and show file](compiler/cli/human/reader/web.html:loadCode)\n\nif file open: \n    if no abstraction:\n        if not human file: request file first\n        if human file: [show \"new abstraction\"](compiler/cli/human/reader/web.html:render)\n    \n    if first time: \n        file opens at the header of the abstraction that starts open.\n    \n    a pin points from one abstraction at another. \n    show the abstractions [in order](compiler/cli/human/reader/web.html:sorted), last goes the abstraction nobody points because is the most abstract\n    an abstraction that a pin points at goes above the one that holds the pin, and so on upward. if equal, the one about earlier lines goes first.\n\nif user comes back to a file, the abstractions left open stay open as you left it, and the page stands where you had scrolled it. \na writing box left open closes when user goes to another file.\n\n\n\n[# ABSTRACTIONS](compiler/cli/human/reader/web.html:render)\nuse designs:\n    \"web: read file, abstractions\"\n\nif file opened for the first time, [the first of the top layer of abstractions](compiler/cli/human/reader/web.html:topOf) start open. all others start folded the first time.\nunder the header the words are drawn exactly as written.\n\na pin whose target has an abstraction is lit;\na pin with none is muted; \na pin the map does not hold yet, one you just typed, is [read from the target it names](compiler/cli/human/reader/web.html:guessAnchor). \n\nthe bar on top says how many are open.\n\nif the open text differs from map:\n    [if the difference is more than spaces and empty lines at the start and the end:](compiler/cli/human/reader/web.html:differs)\n        show save button\nif the map's words differ from the words user last saved, pins don't count:\n    show save button\nif the open text differs from map or saved abstraction isn't compiled yet:\n    [show compile button](compiler/cli/human/reader/web.html:header)\n\n\n[# WRITE FILE OR ABSTRACTION](compiler/cli/human/reader/web.html:startEdit)\n\na pin holds the text as it is in the map:\n  the pins in their brackets, the targets visible or the code of the file, or nothing for a new abstraction. \n\nif click on the words:\n  a box is put in their place,\n  the caret is where user clicked. \n\nif muted pin, show name beside its words, and that name counts too\n\nif more text is typed than the size of the box:\n  the box grows until its last line shows whole, also when a line wider than the screen gives it a sideways scroll bar.\n  if box grow is less than the size of the screen, grow to the bottom of screen.\n  the page stays where you scrolled it. \n\nif escape presed, or user clicks away:\n  [the box closes](compiler/cli/human/reader/web.html:leaveEdit) \n  the text written is [kept in browser storage](compiler/cli/human/reader/web.html:storeTyped) until save or [until the abstraction changes in disk](compiler/cli/human/reader/web.html:dropStale)\n\n[if tab pressed on the box](compiler/cli/human/reader/web.html:indent):\n  four spaces are typed where the caret is\n  if lines are selected:\n    each line moves four spaces right\n  if shift + tab, move the line, or each selected line, four spaces left.\n  box stays open\n\nif written or the page draws again between one box and the next, human code stays in their place\n\n\n\n[#  COMPILE](compiler/cli/human/reader/web.html:compile)\n\nuse designs:\n    \"web: create abstraction warning refusal\"\n\n[if save clicked or ctrl + s](compiler/cli/human/reader/web.html:save): \n    send the abstraction text to server \n    [server writes the abstraction and marks as not_compiled](compiler/cli/human/cmd_watch.py:save_writing)\n    if pins wrong: refuse and  keep text in the box\n\nif compile clicked:\n    run logic from save\n    [server sends event to write the code for the saved abstraction](compiler/cli/human/cmd_watch.py:compile_saved)\n    [ai harness finishes and removes not_compiled](compiler/cli/human/cmd_watch.py:cmd_ack)\n\nif refusal, show;\n  server's refusal, \n  the file it came from\n  and abstraction stays on web. \n\nif pass: redraw the page with [the map again](compiler/cli/human/reader/web.html:reloadMap)\n\n\n\n# NEW ABSTRACTION\nuse designs:\n    \"web: read file, abstractions\"\n    \"web: confirm delete abstraction\"\n    \"web: create abstraction warning refusal\"\n    \"web: expand from highlighted text\"\n    \"web: empty human\"\n\nif file with no map:\n    shows on top \"new abstraction\", if code file, show the code of the file under it. \n    the bar says there is no abstraction yet\n\nif right click on abstraction header, [show](compiler/cli/human/reader/web.html:menuAt) two options:\n    [\"create abstraction\"](compiler/cli/human/reader/web.html:create)\n    [\"delete abstraction\"](compiler/cli/human/reader/web.html:deleteOpen)\n\n    if create, [show on top a box to write the abstraction text](compiler/cli/human/reader/web.html:expandOpen)\n    if delete, show option in replace of head abstraction\n    if any clicked: sends it to server\n    if cancel, or escape, [close](compiler/cli/human/reader/web.html:deleteClose). \n\nif right click on [text hightlighted](compiler/cli/human/reader/web.html:selectedRaw)\n    show option to expand abstraction\n    if clicked:\n        [show on top of the list](compiler/cli/human/reader/web.html:expandOpen) a place a user can write abstraction\n        if click on expand or create and has text: [send to server](compiler/cli/human/reader/web.html:expandSend)\n    if cancel, close\n\n \nif abstraction compiling, \n    show \"compiling\" message next to header abstraction\n    if more than one, show count\n\n\n\n[#  USER JUMPS TO ANOTHER FILE](compiler/cli/human/reader/web.html:crossJump)\n\nuse designs:\n    \"web: pin jump highlight\"\n\nif pin clicked, \n  open that file,,pin scrolls to the abstraction it points at, unfolds it, and lights it for a moment; it opens no box.\n  if pin points to file the project does not hold, show muted and the piece name.\n  if the file has no map:\n    open the file, go to the lines of that file and lights them for a moment.\n\n  if pin points to one abstraction of that file and words inside it: \n    a click opens the file, \n    goes to that abstraction,\n    lights those words for a moment. \n\n    such a pin to words the abstraction does not hold is muted and shows the file and the number of the abstraction (explain this line?)\n  \n  [save](compiler/cli/human/reader/web.html:keepPlace):\n    place of the abstraction or file left.\n    the file, the abstractions open it it, scroll position.\n\nif back button of the browser, alt and left, the back button of the mouse, or a swipe back on a phone, pressed: \n    [return to the previous place kept](compiler/cli/human/reader/web.html:goPlace).\nif forward button, or alt and right pressed, return to the next place kept.\nin both cases, if writing box left open, it closes when you go back\n\n\n\n[# WEB DESIGN](compiler/cli/human/reader/web.html:style)\nuse designs:\n    \"web: read file\"\n    \"web: human onboarding\":\n        the arrow of a new change floats slowly up and down; it takes no click\n    \"web phone: file open\"\n    \"web phone: file tree\"\n\nfont is SF Pro, the San Francisco font of Apple. If not apple device, use typewriter font.\n[sintax highlight](compiler/cli/human/reader/web.html:colours) for code files using shiki 4.5.0\n\nside and vertical scroll: no bar.\nthe save button apppears in an animation, on the right of compile. if clicked: file saves.\n\na redraw of the same file keeps the page where you had scrolled it, so the words stay under your eyes. \n\nthe writing box and grows with text typed and sits in the text place\nan empty text box lights up under the pointer\n\nif click away: current open box closes\n\nif click on a header:\n    folds or unfolds that abstraction.\n\nif on a narrow screen:\n    the words keep their size when you read and when you write.\n    sideway scroll at furthest at the bottom\n    the burger button opens the tree",
-      "anchors": [
-        {
-          "words": "# THE FILE TREE",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "main",
-          "lines": [
-            [
-              172,
-              184
-            ]
-          ]
-        },
-        {
-          "words": "empty folders show",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "treePaths",
-          "lines": [
-            [
-              297,
-              304
-            ]
-          ]
-        },
-        {
-          "words": "show small purple dot",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "markWaiting",
-          "lines": [
-            [
-              686,
-              713
-            ]
-          ]
-        },
-        {
-          "words": "if file inside folder, for each level: also show dot at the folder level",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "markWaiting",
-          "lines": [
-            [
-              686,
-              713
-            ]
-          ]
-        },
-        {
-          "words": "asks the server to make that file inside that folder",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "makeNamed",
-          "lines": [
-            [
-              354,
-              371
-            ]
-          ]
-        },
-        {
-          "words": "# FILE",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "open",
-          "lines": [
-            [
-              425,
-              448
-            ]
-          ]
-        },
-        {
-          "words": "request first and show file",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "loadCode",
-          "lines": [
-            [
-              450,
-              461
-            ]
-          ]
-        },
-        {
-          "words": "show \"new abstraction\"",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "render",
-          "lines": [
-            [
-              823,
-              868
-            ]
-          ]
-        },
-        {
-          "words": "in order",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "sorted",
-          "lines": [
-            [
-              490,
-              511
-            ]
-          ]
-        },
-        {
-          "words": "# ABSTRACTIONS",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "render",
-          "lines": [
-            [
-              823,
-              868
-            ]
-          ]
-        },
-        {
-          "words": "the first of the top layer of abstractions",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "topOf",
-          "lines": [
-            [
-              513,
-              520
-            ]
-          ]
-        },
-        {
-          "words": "read from the target it names",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "guessAnchor",
-          "lines": [
-            [
-              528,
-              538
-            ]
-          ]
-        },
-        {
-          "words": "if the difference is more than spaces and empty lines at the start and the end:",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "differs",
-          "lines": [
-            [
-              631,
-              631
-            ]
-          ]
-        },
-        {
-          "words": "show compile button",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "header",
-          "lines": [
-            [
-              808,
-              815
-            ]
-          ]
-        },
-        {
-          "words": "# WRITE FILE OR ABSTRACTION",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "startEdit",
-          "lines": [
-            [
-              969,
-              974
-            ]
-          ]
-        },
-        {
-          "words": "the box closes",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "leaveEdit",
-          "lines": [
-            [
-              976,
-              982
-            ]
-          ]
-        },
-        {
-          "words": "kept in browser storage",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "storeTyped",
-          "lines": [
-            [
-              198,
-              198
-            ]
-          ]
-        },
-        {
-          "words": "until the abstraction changes in disk",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "dropStale",
-          "lines": [
-            [
-              1141,
-              1152
-            ]
-          ]
-        },
-        {
-          "words": "if tab pressed on the box",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "indent",
-          "lines": [
-            [
-              1374,
-              1392
-            ]
-          ]
-        },
-        {
-          "words": "#  COMPILE",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "compile",
-          "lines": [
-            [
-              1154,
-              1171
-            ]
-          ]
-        },
-        {
-          "words": "if save clicked or ctrl + s",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "save",
-          "lines": [
-            [
-              984,
-              1014
-            ]
-          ]
-        },
-        {
-          "words": "server writes the abstraction and marks as not_compiled",
-          "file": "compiler/cli/human/cmd_watch.py",
-          "block": "save_writing",
-          "lines": [
-            [
-              144,
-              210
-            ]
-          ]
-        },
-        {
-          "words": "server sends event to write the code for the saved abstraction",
-          "file": "compiler/cli/human/cmd_watch.py",
-          "block": "compile_saved",
-          "lines": [
-            [
-              236,
-              250
-            ]
-          ]
-        },
-        {
-          "words": "ai harness finishes and removes not_compiled",
-          "file": "compiler/cli/human/cmd_watch.py",
-          "block": "cmd_ack",
-          "lines": [
-            [
-              273,
-              287
-            ]
-          ]
-        },
-        {
-          "words": "the map again",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "reloadMap",
-          "lines": [
-            [
-              1131,
-              1137
-            ]
-          ]
-        },
-        {
-          "words": "show",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "menuAt",
-          "lines": [
-            [
-              1094,
-              1108
-            ]
-          ]
-        },
-        {
-          "words": "\"create abstraction\"",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "create",
-          "lines": [
-            [
-              1066,
-              1068
-            ]
-          ]
-        },
-        {
-          "words": "\"delete abstraction\"",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "deleteOpen",
-          "lines": [
-            [
-              1070,
-              1074
-            ]
-          ]
-        },
-        {
-          "words": "show on top a box to write the abstraction text",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "expandOpen",
-          "lines": [
-            [
-              1036,
-              1043
-            ]
-          ]
-        },
-        {
-          "words": "close",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "deleteClose",
-          "lines": [
-            [
-              1076,
-              1080
-            ]
-          ]
-        },
-        {
-          "words": "text hightlighted",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "selectedRaw",
-          "lines": [
-            [
-              1111,
-              1129
-            ]
-          ]
-        },
-        {
-          "words": "show on top of the list",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "expandOpen",
-          "lines": [
-            [
-              1036,
-              1043
-            ]
-          ]
-        },
-        {
-          "words": "send to server",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "expandSend",
-          "lines": [
-            [
-              1054,
-              1064
-            ]
-          ]
-        },
-        {
-          "words": "#  USER JUMPS TO ANOTHER FILE",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "crossJump",
-          "lines": [
-            [
-              1281,
-              1315
-            ]
-          ]
-        },
-        {
-          "words": "save",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "keepPlace",
-          "lines": [
-            [
-              1229,
-              1235
-            ]
-          ]
-        },
-        {
-          "words": "return to the previous place kept",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "goPlace",
-          "lines": [
-            [
-              1237,
-              1250
-            ]
-          ]
-        },
-        {
-          "words": "# WEB DESIGN",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "style",
-          "lines": [
-            [
-              9,
-              169
-            ]
-          ]
-        },
-        {
-          "words": "sintax highlight",
-          "file": "compiler/cli/human/reader/web.html",
-          "block": "colours",
-          "lines": [
-            [
-              764,
-              783
-            ]
-          ]
-        }
-      ],
-      "verbatim": {
-        "origin": "# RULES\nfrom paper design, \"human\" project, \"main\" page. follow the design's logic from \"main\" if it makes sense with the abstractions.\n\n\n# THE FILE TREE\n\ndoesn't show human/ folder\nempty folders show\na left click on a file opens that file:\n    if the server refuses: show warning on top of the reader.\n\n\n\nuse designs:\n    \"web: read file\"\n    \"web: read file, abstractions\"\n    \"web: new file\"\n    \n    if file has an abstraction not saved: \n        show the yellow dot. \n        if file or abstraction saved: the dot goes out \n    if file hasn't been compiled:\n        show small purple dot at the left of its row. \n        if file or abstraction compiled: the dot goes out \n    if dot shows:\n        if file inside folder, for each level: also show dot at the folder level\n\n\n    if a right click on the files, a folder or empty space:\n      opens a list with option: \"create file\" \n      if clicked:\n        the new file box stands under the row you right clicked, or under the last row when you clicked empty space.\n        if empty space, the last row gives the folder: the root, or the folder it stands in.\n    \n        enter asks the server to make that file inside that folder\n        if human:\n          the box takes the bare name \n          the folder is the place it shows in \n          it makes a human file, an abstraction with no code under it. \n      pressing escape or clicking anywhere closes the box or the list.    \n\n\n\n# FILE\n\nuse designs:\n    \"web: read file\"\n    \"web: empty human\"\n\nif non human file has no abstraction and is opened: \n    request first and show file\n\nif file open: \n    if no abstraction:\n        if not human file: request file first\n        if human file: show \"new abstraction\"\n    \n    if first time: \n        file opens at the header of the abstraction that starts open.\n    \n    a pin points from one abstraction at another. \n    show the abstractions in order, last goes the abstraction nobody points because is the most abstract\n    an abstraction that a pin points at goes above the one that holds the pin, and so on upward. if equal, the one about earlier lines goes first.\n\nif user comes back to a file, the abstractions left open stay open as you left it, and the page stands where you had scrolled it. \na writing box left open closes when user goes to another file.\n\n\n\n# ABSTRACTIONS\nuse designs:\n    \"web: read file, abstractions\"\n\nif file opened for the first time, the first of the top layer of abstractions start open. all others start folded the first time.\nunder the header the words are drawn exactly as written.\n\na pin whose target has an abstraction is lit;\na pin with none is muted; \na pin the map does not hold yet, one you just typed, is read from the target it names. \n\nthe bar on top says how many are open.\n\nif the open text differs from map:\n    if the difference is more than spaces and empty lines at the start and the end:\n        show save button\nif the map's words differ from the words user last saved, pins don't count:\n    show save button\nif the open text differs from map or saved abstraction isn't compiled yet:\n    show compile button\n\n\n# WRITE FILE OR ABSTRACTION\n\na pin holds the text as it is in the map:\n  the pins in their brackets, the targets visible or the code of the file, or nothing for a new abstraction. \n\nif click on the words:\n  a box is put in their place,\n  the caret is where user clicked. \n\nif muted pin, show name beside its words, and that name counts too\n\nif more text is typed than the size of the box:\n  the box grows until its last line shows whole, also when a line wider than the screen gives it a sideways scroll bar.\n  if box grow is less than the size of the screen, grow to the bottom of screen.\n  the page stays where you scrolled it. \n\nif escape presed, or user clicks away:\n  the box closes \n  the text written is kept in browser storage until save or until the abstraction changes in disk\n\nif tab pressed on the box:\n  four spaces are typed where the caret is\n  if lines are selected:\n    each line moves four spaces right\n  if shift + tab, move the line, or each selected line, four spaces left.\n  box stays open\n\nif written or the page draws again between one box and the next, human code stays in their place\n\n\n\n#  COMPILE\n\nuse designs:\n    \"web: create abstraction warning refusal\"\n\nif save clicked or ctrl + s: \n    send the abstraction text to server \n    server writes the abstraction and marks as not_compiled\n    if pins wrong: refuse and  keep text in the box\n\nif compile clicked:\n    run logic from save\n    server sends event to write the code for the saved abstraction\n    ai harness finishes and removes not_compiled\n\nif refusal, show;\n  server's refusal, \n  the file it came from\n  and abstraction stays on web. \n\nif pass: redraw the page with the map again\n\n\n\n# NEW ABSTRACTION\nuse designs:\n    \"web: read file, abstractions\"\n    \"web: confirm delete abstraction\"\n    \"web: create abstraction warning refusal\"\n    \"web: expand from highlighted text\"\n    \"web: empty human\"\n\nif file with no map:\n    shows on top \"new abstraction\", if code file, show the code of the file under it. \n    the bar says there is no abstraction yet\n\nif right click on abstraction header, show two options:\n    \"create abstraction\"\n    \"delete abstraction\"\n\n    if create, show on top a box to write the abstraction text\n    if delete, show option in replace of head abstraction\n    if any clicked: sends it to server\n    if cancel, or escape, close. \n\nif right click on text hightlighted\n    show option to expand abstraction\n    if clicked:\n        show on top of the list a place a user can write abstraction\n        if click on expand or create and has text: send to server\n    if cancel, close\n\n \nif abstraction compiling, \n    show \"compiling\" message next to header abstraction\n    if more than one, show count\n\n\n\n#  USER JUMPS TO ANOTHER FILE\n\nuse designs:\n    \"web: pin jump highlight\"\n\nif pin clicked, \n  open that file,,pin scrolls to the abstraction it points at, unfolds it, and lights it for a moment; it opens no box.\n  if pin points to file the project does not hold, show muted and the piece name.\n  if the file has no map:\n    open the file, go to the lines of that file and lights them for a moment.\n\n  if pin points to one abstraction of that file and words inside it: \n    a click opens the file, \n    goes to that abstraction,\n    lights those words for a moment. \n\n    such a pin to words the abstraction does not hold is muted and shows the file and the number of the abstraction (explain this line?)\n  \n  save:\n    place of the abstraction or file left.\n    the file, the abstractions open it it, scroll position.\n\nif back button of the browser, alt and left, the back button of the mouse, or a swipe back on a phone, pressed: \n    return to the previous place kept.\nif forward button, or alt and right pressed, return to the next place kept.\nin both cases, if writing box left open, it closes when you go back\n\n\n\n# WEB DESIGN\nuse designs:\n    \"web: read file\"\n    \"web: human onboarding\":\n        the arrow of a new change floats slowly up and down; it takes no click\n    \"web phone: file open\"\n    \"web phone: file tree\"\n\nfont is SF Pro, the San Francisco font of Apple. If not apple device, use typewriter font.\nsintax highlight for code files using shiki 4.5.0\n\nside and vertical scroll: no bar.\nthe save button apppears in an animation, on the right of compile. if clicked: file saves.\n\na redraw of the same file keeps the page where you had scrolled it, so the words stay under your eyes. \n\nthe writing box and grows with text typed and sits in the text place\nan empty text box lights up under the pointer\n\nif click away: current open box closes\n\nif click on a header:\n    folds or unfolds that abstraction.\n\nif on a narrow screen:\n    the words keep their size when you read and when you write.\n    sideway scroll at furthest at the bottom\n    the burger button opens the tree"
-      }
-    }
-  ],
-  "not_covered": {
-    "code_lines": [],
-    "blank_lines": []
-  }
-}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#deploy_reader", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 372, "state": "lit", "reason": null, "tries": 0, "compiled": "e3ed40997a9a6cd8", "downloaded": null, "current": "e3ed40997a9a6cd8", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#read_projects", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 274, "state": "lit", "reason": null, "tries": 0, "compiled": "4f96be1df8f2d2ce", "downloaded": null, "current": "4f96be1df8f2d2ce", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#style", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 30155, "state": "lit", "reason": null, "tries": 0, "compiled": "70fe0085a8a2b9df", "downloaded": null, "current": "70fe0085a8a2b9df", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#colours", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 737, "state": "lit", "reason": null, "tries": 0, "compiled": "9f326e0507dec279", "downloaded": null, "current": "9f326e0507dec279", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#save", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 1913, "state": "lit", "reason": null, "tries": 0, "compiled": "f2355e11693da2aa", "downloaded": null, "current": "f2355e11693da2aa", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#render", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 958, "state": "lit", "reason": null, "tries": 0, "compiled": "3508e06e983d328b", "downloaded": null, "current": "3508e06e983d328b", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#drawer", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 86, "state": "lit", "reason": null, "tries": 0, "compiled": "f3f9f9c010c1fdf1", "downloaded": null, "current": "f3f9f9c010c1fdf1", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#Sweep", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 1680, "state": "lit", "reason": null, "tries": 0, "compiled": "06373ec8f19ec479", "downloaded": null, "current": "06373ec8f19ec479", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#send_body", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 920, "state": "lit", "reason": null, "tries": 0, "compiled": "f8414301e3162791", "downloaded": null, "current": "f8414301e3162791", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#cmd_serve", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 1166, "state": "lit", "reason": null, "tries": 0, "compiled": "8464c93f93ee6d23", "downloaded": null, "current": "8464c93f93ee6d23", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#map_stamps", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 202, "state": "lit", "reason": null, "tries": 0, "compiled": "2751570784761fb7", "downloaded": null, "current": "2751570784761fb7", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#send_static", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 1393, "state": "lit", "reason": null, "tries": 0, "compiled": "454f63e199dc8a34", "downloaded": null, "current": "454f63e199dc8a34", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#loadList", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 301, "state": "lit", "reason": null, "tries": 0, "compiled": "735a665a0aae52f5", "downloaded": null, "current": "735a665a0aae52f5", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#loadMeta", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 300, "state": "lit", "reason": null, "tries": 0, "compiled": "b181ff1565c95258", "downloaded": null, "current": "b181ff1565c95258", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#refreshFiles", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 1208, "state": "lit", "reason": null, "tries": 0, "compiled": "6042d281349e9edd", "downloaded": null, "current": "6042d281349e9edd", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#buildTree", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 695, "state": "lit", "reason": null, "tries": 0, "compiled": "8d00de86ca7ff883", "downloaded": null, "current": "8d00de86ca7ff883", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#redrawEdited", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 373, "state": "lit", "reason": null, "tries": 0, "compiled": "3f97ba37ac81e094", "downloaded": null, "current": "3f97ba37ac81e094", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#pollQueue", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 829, "state": "lit", "reason": null, "tries": 0, "compiled": "40c37f51f229558c", "downloaded": null, "current": "40c37f51f229558c", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/cmd_watch.py#pending", "address": "compiler/cli/human/cmd_watch.py", "type": "piece", "file": "cmd_watch.py", "size": 555, "state": "lit", "reason": null, "tries": 0, "compiled": "a87a19060476621d", "downloaded": null, "current": "a87a19060476621d", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#queuedMark", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 192, "state": "lit", "reason": null, "tries": 0, "compiled": "55b03c74578aec89", "downloaded": null, "current": "55b03c74578aec89", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#main", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 932, "state": "lit", "reason": null, "tries": 0, "compiled": "cb73c24aae2c6ac9", "downloaded": null, "current": "cb73c24aae2c6ac9", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#treePaths", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 297, "state": "lit", "reason": null, "tries": 0, "compiled": "5b123478bac4fc6b", "downloaded": null, "current": "5b123478bac4fc6b", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#noticeHtml", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 229, "state": "lit", "reason": null, "tries": 0, "compiled": "3b7a1b6ce80ab75f", "downloaded": null, "current": "3b7a1b6ce80ab75f", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#markWaiting", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 1333, "state": "lit", "reason": null, "tries": 0, "compiled": "68a0e5ff80a870d8", "downloaded": null, "current": "68a0e5ff80a870d8", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#menuAt", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 648, "state": "lit", "reason": null, "tries": 0, "compiled": "4a7f54def25738b0", "downloaded": null, "current": "4a7f54def25738b0", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#newOpen", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 365, "state": "lit", "reason": null, "tries": 0, "compiled": "fc5fe757d2c011dd", "downloaded": null, "current": "fc5fe757d2c011dd", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#new_file", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 1349, "state": "lit", "reason": null, "tries": 0, "compiled": "bc8ccf308258bea4", "downloaded": null, "current": "bc8ccf308258bea4", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#makeNamed", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 498, "state": "lit", "reason": null, "tries": 0, "compiled": "4e346b70a15950bd", "downloaded": null, "current": "4e346b70a15950bd", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#newClose", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 57, "state": "lit", "reason": null, "tries": 0, "compiled": "e1552b91311c80c7", "downloaded": null, "current": "e1552b91311c80c7", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#open", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 1161, "state": "lit", "reason": null, "tries": 0, "compiled": "3d9ed02d9231177a", "downloaded": null, "current": "3d9ed02d9231177a", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#loadText", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 1015, "state": "lit", "reason": null, "tries": 0, "compiled": "447bdc66901fcf80", "downloaded": null, "current": "447bdc66901fcf80", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#sorted", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 443, "state": "lit", "reason": null, "tries": 0, "compiled": "e67a4337ad85aaf8", "downloaded": null, "current": "e67a4337ad85aaf8", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#startEdit", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 125, "state": "lit", "reason": null, "tries": 0, "compiled": "3ba5f2db8749d23d", "downloaded": null, "current": "3ba5f2db8749d23d", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#editorHtml", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 521, "state": "lit", "reason": null, "tries": 0, "compiled": "85575bca8365796d", "downloaded": null, "current": "85575bca8365796d", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#storeTyped", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 160, "state": "lit", "reason": null, "tries": 0, "compiled": "92a40486e2d3443d", "downloaded": null, "current": "92a40486e2d3443d", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#caretAt", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 434, "state": "lit", "reason": null, "tries": 0, "compiled": "801184c80e2a9ee7", "downloaded": null, "current": "801184c80e2a9ee7", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#edIndent", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 240, "state": "lit", "reason": null, "tries": 0, "compiled": "799352b45a863ddb", "downloaded": null, "current": "799352b45a863ddb", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#openEditCard", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 1078, "state": "lit", "reason": null, "tries": 0, "compiled": "f9738d0f36bb50cd", "downloaded": null, "current": "f9738d0f36bb50cd", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#candidates", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 1519, "state": "lit", "reason": null, "tries": 0, "compiled": "7c50fa37c43f993f", "downloaded": null, "current": "7c50fa37c43f993f", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#edApply", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 738, "state": "lit", "reason": null, "tries": 0, "compiled": "d5e3b808c4b14816", "downloaded": null, "current": "d5e3b808c4b14816", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#acceptTyped", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 205, "state": "lit", "reason": null, "tries": 0, "compiled": "84f0c8f31a3bd1d8", "downloaded": null, "current": "84f0c8f31a3bd1d8", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#showCard", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 1761, "state": "lit", "reason": null, "tries": 0, "compiled": "e6d1e8712b8c31d0", "downloaded": null, "current": "e6d1e8712b8c31d0", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#unlinkEl", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 281, "state": "lit", "reason": null, "tries": 0, "compiled": "31fd9eea69a11e01", "downloaded": null, "current": "31fd9eea69a11e01", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#deleteOpen", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 85, "state": "lit", "reason": null, "tries": 0, "compiled": "3a0a707b129cbc6e", "downloaded": null, "current": "3a0a707b129cbc6e", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#deleteSend", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 636, "state": "lit", "reason": null, "tries": 0, "compiled": "596c55a10a4761cc", "downloaded": null, "current": "596c55a10a4761cc", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#header", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 304, "state": "lit", "reason": null, "tries": 0, "compiled": "ccc848b8e9d20d4c", "downloaded": null, "current": "ccc848b8e9d20d4c", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/cmd_watch.py#refuse_path", "address": "compiler/cli/human/cmd_watch.py", "type": "piece", "file": "cmd_watch.py", "size": 750, "state": "lit", "reason": null, "tries": 0, "compiled": "078399317fcbe1e6", "downloaded": null, "current": "078399317fcbe1e6", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#read_body", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 136, "state": "lit", "reason": null, "tries": 0, "compiled": "28aef3a75bcf32fc", "downloaded": null, "current": "28aef3a75bcf32fc", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/cmd_watch.py#save_writing", "address": "compiler/cli/human/cmd_watch.py", "type": "piece", "file": "cmd_watch.py", "size": 1001, "state": "lit", "reason": null, "tries": 0, "compiled": "60201aa89cebf7de", "downloaded": null, "current": "60201aa89cebf7de", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#refusal", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 256, "state": "lit", "reason": null, "tries": 0, "compiled": "c8af4a93ff2a2cfc", "downloaded": null, "current": "c8af4a93ff2a2cfc", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/cmd_watch.py#run_cli", "address": "compiler/cli/human/cmd_watch.py", "type": "piece", "file": "cmd_watch.py", "size": 502, "state": "lit", "reason": null, "tries": 0, "compiled": "4fb5edbfda316a18", "downloaded": null, "current": "4fb5edbfda316a18", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/cmd_watch.py#mark_text", "address": "compiler/cli/human/cmd_watch.py", "type": "piece", "file": "cmd_watch.py", "size": 1016, "state": "lit", "reason": null, "tries": 0, "compiled": "42f995b354f03a8a", "downloaded": null, "current": "42f995b354f03a8a", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#keepPlace", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 157, "state": "lit", "reason": null, "tries": 0, "compiled": "8e2db7526387ffa3", "downloaded": null, "current": "8e2db7526387ffa3", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#start_login", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 832, "state": "lit", "reason": null, "tries": 0, "compiled": "6364aadad1832ff3", "downloaded": null, "current": "6364aadad1832ff3", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#drawLogin", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 1689, "state": "lit", "reason": null, "tries": 0, "compiled": "f1be2990e57225aa", "downloaded": null, "current": "f1be2990e57225aa", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#fetch_link", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 517, "state": "lit", "reason": null, "tries": 0, "compiled": "b464b67ac8f79587", "downloaded": null, "current": "b464b67ac8f79587", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#fetchAgain", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 714, "state": "lit", "reason": null, "tries": 0, "compiled": "bf237e9e53198255", "downloaded": null, "current": "bf237e9e53198255", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#openTarget", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 978, "state": "lit", "reason": null, "tries": 0, "compiled": "e77a918f9eac8c82", "downloaded": null, "current": "e77a918f9eac8c82", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#goPlace", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 390, "state": "lit", "reason": null, "tries": 0, "compiled": "bcdb70ff42c38de7", "downloaded": null, "current": "bcdb70ff42c38de7", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#goLocal", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 312, "state": "lit", "reason": null, "tries": 0, "compiled": "085eb8e8eacb10cd", "downloaded": null, "current": "085eb8e8eacb10cd", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#jump", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 290, "state": "lit", "reason": null, "tries": 0, "compiled": "420e924aa990d99c", "downloaded": null, "current": "420e924aa990d99c", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#flashPiece", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 536, "state": "lit", "reason": null, "tries": 0, "compiled": "d8aa0bc5fc58acf7", "downloaded": null, "current": "d8aa0bc5fc58acf7", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#openPanel", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 1416, "state": "lit", "reason": null, "tries": 0, "compiled": "c3edf1a5097c55ce", "downloaded": null, "current": "c3edf1a5097c55ce", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#panelHead", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 922, "state": "lit", "reason": null, "tries": 0, "compiled": "548feec775428f05", "downloaded": null, "current": "548feec775428f05", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#panelFoot", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 186, "state": "lit", "reason": null, "tries": 0, "compiled": "6955093f95ad2cd5", "downloaded": null, "current": "6955093f95ad2cd5", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#mediaHtml", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 374, "state": "lit", "reason": null, "tries": 0, "compiled": "e9c2ad844379a61a", "downloaded": null, "current": "e9c2ad844379a61a", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#panelTree", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 1854, "state": "lit", "reason": null, "tries": 0, "compiled": "18c43133c8475741", "downloaded": null, "current": "18c43133c8475741", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#noShowHtml", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 226, "state": "lit", "reason": null, "tries": 0, "compiled": "8942b88ffcc1f09b", "downloaded": null, "current": "8942b88ffcc1f09b", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#frameStart", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 866, "state": "lit", "reason": null, "tries": 0, "compiled": "d334b08d28ea2757", "downloaded": null, "current": "d334b08d28ea2757", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#frameReady", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 181, "state": "lit", "reason": null, "tries": 0, "compiled": "ef1a7f39dfe9409a", "downloaded": null, "current": "ef1a7f39dfe9409a", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/__init__.py#iframe_url", "address": "compiler/cli/human/__init__.py", "type": "piece", "file": "__init__.py", "size": 1301, "state": "lit", "reason": null, "tries": 0, "compiled": "59d38cf1b492b174", "downloaded": null, "current": "59d38cf1b492b174", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#frameLogIn", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 139, "state": "lit", "reason": null, "tries": 0, "compiled": "48b31d6bc4448a75", "downloaded": null, "current": "48b31d6bc4448a75", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#closePanel", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 394, "state": "lit", "reason": null, "tries": 0, "compiled": "1c70575c70d52f91", "downloaded": null, "current": "1c70575c70d52f91", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/reader/web.html#compile", "address": "compiler/cli/human/reader/web.html", "type": "piece", "file": "web.html", "size": 974, "state": "lit", "reason": null, "tries": 0, "compiled": "87efc94ad31f03a0", "downloaded": null, "current": "87efc94ad31f03a0", "progress": null, "since": null, "name": null, "open": null, "iframe": null}
+{"abstraction": "1", "link": "abs:compiler/cli/human/cmd_watch.py#compile_saved", "address": "compiler/cli/human/cmd_watch.py", "type": "piece", "file": "cmd_watch.py", "size": 1389, "state": "lit", "reason": null, "tries": 0, "compiled": "1a58536a0d9c367d", "downloaded": null, "current": "1a58536a0d9c367d", "progress": null, "since": null, "name": null, "open": null, "iframe": null}

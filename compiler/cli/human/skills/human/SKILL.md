@@ -1,316 +1,201 @@
 ---
 name: human
-description: Compile human into code, then map the code's abstraction and pint to real lines with the human CLI. Use when the user invokes /human, gives an abstraction to compile into a project, asks how a code file works,
+description: Compile human code in .human files into code with the human CLI. Use when the user invokes /human, writes or changes human code in the human reader, gives human code to compile into a project, or asks how a code file works.
 ---
 
 # human
 
-The user writes the human code first with pins into things that already exist — and AI harness-as-compiler writes the compiled code. 
-When the user asks how code that is already there works, AI harness writes human code: a short global explanation as flow instead.
+The user writes human code in `.human` files, in the human reader (the web editor). The AI harness is the compiler: it reads the human code and writes the code.
+When the user asks how code that is already there works, the AI harness writes human code for it: a short explanation with links into the code.
 
-The state is one `human/` folder at the project root: 
-    `human/human.json` holds the file list, 
-    each code file gets one `abstraction_<path>.json` with the `/` of the path written as `__`, 
-    each human file the user makes gets one `human_<name>.json`. 
+The state of a project is one `human/` folder at the project root:
+- `human/human.json`: the file list, the folder list, the ignore list and the project id.
+- `human/human_<name>.json`: the link metadata of `<name>.human`, one JSON line per abstraction link.
+- `human/server/`: the compilation events, the queue cursor and the not-compiled marks.
+- `human/abs/`: the downloaded abstractions. `human/snapshots/`: the targets as they were at the last compile.
 
-A human file is:
-    A pure abstraction. It's human code over any file the user describes.
-    It answers to its bare name, example: `payments`, everywhere a file path goes. 
-The `human` CLI owns the `human/` folder — never edit an abstraction directly.
-The web comes inside the human program install location, served with `human serve`.
+The `human` CLI owns the `human/` folder. Never write a file in `human/`.
+The `.human` files are the user's text. They live anywhere in the project, outside `human/`.
+The reader comes with the human program and `human serve` serves it.
 
 
 
 ## First use
 
-The first time the user asks you for code in a project with no `human/` folder, start them on human before anything else. 
-The user never types `human init`; you run it.
+When the user runs the human skill in a project with no `human/` folder, start them on human before anything else. The user never types `human init`; you run it.
 
+1. **Register the project.** Run `human init` at the project root. It makes `human/`, gives the project its id, makes an empty `<project folder name>.human` when the project has no `.human` file, starts the reader and prints its link: `Click http://localhost:<port>/<project id>/human/web.html ...`.
 
-1. **Register the project.** 
-`human init` at the root: it makes the `human/` folder, gives the project its id, and starts the reader
+2. **A project with code.** Write human code for the project in that `.human` file: a short flow of the whole project, one line per step, with abstraction links into the code. Then write one new abstraction for a small change the user would likely want, that breaks nothing.
 
+3. **A project with no code.** Write human code for a new interesting project in that `.human` file.
 
-2. **A project with code.** 
-Write the first global flow of the whole project with `human map <human_file>`:
-    Very short, one numbered line per step, with pins. 
-    Then write one new line for it: a small change the user would likely want, that breaks nothing. 
-    Leave it as a tip because the CLI saves the line into the flow, under the line you name, not compiled; the reader opens on it, lights it, shows the tip under it, and lights the green compile button.
-
-```bash
-human tip <human_file> --entry 1 --after "<words of the line above it, as the map holds them>" --add "<the new line, with its spaces in front>" --say "<one sentence: what the new line asks for, and that the green button compiles it>"
-```
-
-
-3. **A project with no code.** 
-Leave the first abstraction for the user to compile.
+4. **Mark the new words as not compiled.** Text written on disk gets no not-compiled mark, so the green compile button has nothing to send. Only a save through the server marks it, as the reader does.
+   - Write on disk only the human code that is already true for the code (step 2). With no code (step 3), leave the file empty.
+   - Write the whole new file text (with the new abstraction, or the whole new project) to a temporary file outside the project.
+   - Save it through the server. `<port>` and `<project id>` are in the reader link:
 
 ```bash
-human tip <human_file> --add "web with lots of animations that explain how human works" --say "Press the green button: claude writes the code for these words."
+python3 -c 'import json,sys; print(json.dumps({"name": sys.argv[1], "text": open(sys.argv[2], encoding="utf-8").read()}))' <file>.human <new text file> > <request>.json
+curl -s -X POST "http://localhost:<port>/<project id>/human/save" -H "Content-Type: application/json" --data-binary @<request>.json
 ```
 
-`<human_file>` is the first human file that `human init` made and named in its line "made the first human file <human_file>.human". On a map with no abstraction, `--add` saves the words as its first abstraction, not compiled, and the reader opens on it with the green compile button lit.
+   The server writes the file and answers with the marks: each new abstraction is `new`. Any other JSON tool that escapes the text works too. Put the request file outside the project.
 
-
-4. **Give the address.**
-Give the user the reader address that `human init` printed, and arm the watch (below). 
-The tip goes away when the user compiles that file or clicks "got it".
-
-5. **No code by chat.** 
-When the user goes on asking to write code through AI harness chat directly and not compiling human through web, refuse.
-Give the reader address and explain shortly how human works
-
-
-
-## The run
-
-An abstraction comes in, AI harness writes the new code end to end based on the human abstraction
-
-1. **Register the project.** 
-`human init` at the project root: 
-    it makes the `human/` folder and the first human file,
-    gives the project its id, starts the reader, 
-    it gives the project to the human server of the machine, or starts one in the background, prints the reader address. 
-Run it again after a file is added or removed, so the file list follows.
-
-2. **Add the user's abstraction**
-Before wrting code, hand the abstraction to the Cli. no spelling fixed, no word trimmed:
+5. **Show the tip.**
 
 ```bash
-human map <code file or human code> --verbatim <<'EOF'
-<the abstraction, verbatim>
-EOF
+human tip <file>.human --id <id> --words "<words of the new abstraction, as they are written>" --say "This is human code"
 ```
 
-The abstraction is flagged as the user's abstraction and keeps it, with the pins taken out, as its origin. 
-A pin in it is checked like any pin: it goes in when its target exists, and a pin into no real code or abstraction is refused. 
-On a new project nothing exists yet, so the words go in plain and the pins come in step 5. 
-The origin, taken before the work, is what the gate in step 5 measures against.
+The reader opens on that file, a green handwritten arrow with "This is human code" points at the words, and the green compile button glows. The tip goes away on a click, an edit or a compile.
 
-3. **Write the code.** 
-Write the code files, no comments. 
-The gate is static, like a compiler's: the file must parse. `human map` and `human sync` run the block reader over it, and an unparseable file is a refusal. 
-There is no run and no test, trust that code which parses does what the abstraction says.
+6. **Give the link.** Give the user the reader link that `human init` printed, and start listening (below).
 
-4. **Sync the code that was there before.** 
-When the abstractions linked to code that already existed, its lines moved.
-`human sync <file>` once per changed file
-`human sync <human>` with `--for <id>`, the user's abstraction. 
-The code was written for the abstractions, so their spans and pins follow the code and the AI harness rewords nothing in them. 
-The other abstractions touched by the change are reworded as usual.
-A stale note is repaired with `human sync <that map> --stale <id>`. 
-A new project has nothing to sync.
 
-5. **Pin the user's words.**
-When the abstraction text holds no pin yet, insert them:
-    `[words](src/app.py)` into a file, 
-    `[words](src/app.py:block)` into one block 
-and hand the text back with a plain retext:
+
+## Refuse chat-only code requests
+
+When the user asks for code in the chat and does not use the human reader, refuse.
+Give the reader link (`human serve` prints it again) and explain shortly: the user writes or changes human code in the reader and pushes compile; the AI harness gets the event and writes the code.
+
+
+
+## The .human file
+
+A `.human` file is a text file with two primitives: text and abstraction links.
+
+An abstraction starts at a line `::: <id>` and stops at a line `:::`. The id is a string, unique in the file. Text outside the blocks is free text.
+
+```
+::: 1
+the [reader](abs:compiler/cli/human/reader/web.html#main) shows the [file tree](abs:compiler/cli/human/reader/web.html#treePaths)
+:::
+```
+
+An abstraction link is `[words](abs:<target>)`. Write it with no space between `]` and `(`. A file path starts at the project root.
+
+- `abs:<file>`: a file of the project.
+- `abs:<file>#<piece>`: one piece of a file.
+- `abs:<name>.human`: a whole `.human` file.
+- `abs:<name>.human#<id>`: one abstraction of a `.human` file.
+- `abs:<url>`: a URL (RFC 3986) of an abstraction provider.
+- `abs:<git repository url>@<branch>`: a git repository, at a branch. The branch is optional.
+
+A piece is:
+- `.py`: the name of a function or a class. `Outer.inner` also works.
+- `.js`, `.mjs`, `.cjs`, `.ts`: the name of a function or a class.
+- `.html`: a function name in a `<script>`, or a tag name that is used once.
+- `.md`: the text of a heading.
+
+The hash of an abstraction ignores its links: a link added to words changes no hash, so nothing goes stale when you add links.
+
+
+
+## Listening
+
+Once per session, from the project root, start one persistent Monitor on `human watch` with no pipe after it. A filter such as `grep` can hold back the last event until the next one comes.
+`human watch` prints every event that is not done, one JSON line each, and then follows the queue.
+
+An event has these fields:
+- `seq`: the event number. `human ack <seq>` marks it done.
+- `time`: when the compile sent it.
+- `kind`: `new`, `edit`, `create`, `delete` or `link changed`.
+- `file`: the `.human` file, from the project root. `path`: its absolute path.
+- `id`: the abstraction id.
+- `old_text`: the text at the last compile (`null` for `new`, `create` and `link changed`).
+- `new_text`: the text now (`null` for `delete`).
+- `links` (`link changed` only): one object per changed link: `link`, `compiled` (the hash at the last compile), `current` (the hash now), `snapshot` (the target at the last compile, from the project root, or `null` when there is none), `source` (the target now: a project path, or the download in `human/abs/`).
+- `target` (`create` only): `<file>#<id>`, the abstraction that the new abstraction links to.
+- `maybe_started`: `true` when an earlier session printed the event. The run may be half done: read the code and the `.human` file (for example with `git diff`) before you start it again.
+
+Take the events in order, one at a time.
+
+
+
+## Complexity
+
+Before the run, decide the complexity of the event.
+- Simple: compile it in this session.
+- Large: choose an agent architecture. Use several agents that write, verify and test the compilation, or, in Claude Code, ultracode.
+
+
+
+## The run per event
+
+1. **Read the change.**
+   - `new`, `edit`, `delete`: read `old_text` and `new_text`. Compare what the old and the new text ask of the program. The new code can add code, remove code, or both.
+   - `link changed`: for each link in `links`, run `human fetch <link>`. Then read the diff between the snapshot and the source, for example `diff -ru <snapshot> <source>` (or `git diff --no-index <snapshot> <source>`) from the project root. When `snapshot` is `null`, read the whole source. When the fetch stops on a `locked` link, run `human login <link>`; on a `muted` or `failed` link, tell the user the link and its reason, and do not ack.
+   - `create`: the new abstraction links to `target`. Read the target abstraction and the code it links to, and compile the new words over it.
+   - `new`, `edit`, `create`: for each remote link (a URL or git link) in `new_text`, run `human fetch <link>`. Then the ack keeps a snapshot of it, and a later `link changed` event has a snapshot to diff against.
+
+2. **Write the code.** Write code with no comments and no docstrings. Every code file must parse. A thing that no file holds yet goes in a new file, anywhere under the root except `human/`.
+
+3. **Link the words.** In the `.human` file, put abstraction links around the words that the code implements: `[words](abs:<file>#<piece>)`. Never change the words: add only the `[`, the `](abs:...)` and nothing else.
+   When the run removed or moved code that a link of the event abstraction points at, point the link at the new piece, or remove the link marks and keep the words. Else the ack mutes the link, and the next compile of the file is refused.
+
+4. **Sync.** Run
 
 ```bash
-human retext <human> <id> <<'EOF'
-<the abstraction with pins, verbatim>
-EOF
+human sync <each .human file compiled> <each code file changed> --source <file>#<id>
 ```
 
-On a flagged abstraction the CLI strips the pins out and compares the words with the words it holds, character for character. 
-One changed character is a refusal. 
-Pins go in; the user's abstraction text never change through this road. 
-A pin that makes a circle over the maps is refused too.
+   with the `file` and `id` of the event. For a `delete` event the id is gone from the file: `human sync` skips that `--source` and goes on. `human sync` sends the stale abstractions to a headless `claude` once and writes the answer into the `.human` files. It prints `no stale abstraction` when nothing is stale. Else, for each stale abstraction, it prints `<file>#<id>: kept`, `<file>#<id>: no word changed`, or a diff (`--- <file>#<id>` and a unified diff), and last a `human sync <file>` line for each file it changed.
+   Read each diff. Keep or revert each change: to revert, put the old body from the diff back in its `::: <id>` block. For each kept change, run the printed `human sync <file>`, and go on until no stale abstraction is printed.
 
-The user's abstraction text and the code are the whole result. 
-Write no abstraction unless the user asks for one.
-
-6. **A human file, when the user asks for one.** 
-When the abstraction is about one part of the project and not the whole, it goes in a human file: `human map <bare name>` makes `human/human_<name>.json` on the first run. 
-The user makes one from the web too, with the "new human file" line. 
-A human file may stand on another human file; the chain never turns back on itself, and the CLI refuses a circle over the whole graph of maps.
-
-7. **Report.**
-`human show <file>` per file
-`human show <bare_name>`: per human file
-The reader runs since `human init`, which printed its address, like `http://localhost:8010/<project id>/human/web.html`; 
-`human serve` prints it again, and starts the server when none runs. 
-Give the user that address and arm the watch (below) so a writing in the reader reaches you.
+5. **Ack.** Run `human ack <seq>`. It marks the events up to `<seq>` done, keeps a snapshot of each link target, sets the hash at the last compile to the current hash, and lights the links. The reader removes the compiling mark. It prints `muted: <file>#<id> <link>` for each link whose target is gone: fix that link (step 3).
 
 
 
-## The reader writes
+## Explain code
 
-The user writes in the web instead of the AI harness chat. 
-Every abstraction is a notepad: 
-    a click on its text opens it in place, in its raw form
-    pins as `[words](target)`, 
-    the same text `human retext` takes
-    a click outside, or Escape, shows it drawn again. 
-A file with no map shows "new abstraction" above its code, the code itself opens the same way;
-A right click on the file tree, on a file, on a folder, or on the empty space under them opens a small list with "create file"
-A name box opens under the row that was clicked. 
-"create file":
-    takes a path from the root; 
-    a click on a folder, or on a file, puts the typed name inside that folder,  and empty space takes the root, or the folder that space stands under. 
-    if file finishes with <bare_name>.human, take the bare name one word, no folder, no suffix, whatever row the click landed on, and makes an empty map with no code under it, refused when another human file or a file at the root holds that name; it opens on its new abstraction with no code under it, and queues no event either
-Escape, or a second pick of the same option, closes the box or the list
-The tree follows the files on disk, so a file the AI harness writes shows without a reload. 
-Once a map has an abstraction the line is gone, and a new abstraction comes by two roads, each with the user's words:
-    On a mapped abstraction, the user highlights words and right-clicks: 
-        "expand abstraction" opens a write space on top, whose head "expand on abstraction <id>" is the button;  it goes only with words. 
-        An expansion is a deeper abstraction under the highlighted words: the entry pins those words into it, and the reader shows it above the abstraction, as a zoom on a block stands above the whole-file abstraction. 
-        A right-click on an abstarction head gives "create abstraction": a higher and shorter new abstraction of that abstraction; it opens the same write space on top, whose head "create on abstraction <id>" is the button, and it goes only with words. 
-        The same menu gives "delete abstraction": the head turns into a "delete abstraction <id>" button with a cancel beside it, and a click on it runs `human undo <name> --entry <id>` at once, refused when another abstraction pins to it, with no event because nothing is left for AI harness to do. 
-Typing changes nothing on disk; the browser keeps the text until a save.
-The save button shows while a text differs from the map; a click on it, or Ctrl+S, saves.
-On a save the server runs the CLI with the user's abstraction text, one call per changed text, and marks each saved abstraction as not compiled in `human/server/not_compiled.json`:
-
-- an abstraction rewritten → `human retext <name> <id> --verbatim`: the origin is reset, the dependents of the old text are marked stale;
-- a first abstraction → `human map <name> --verbatim`: a pin goes in when its target exists, a pin into nothing is refused;
-- code on a file with no map → the file is written; when no pin of any map reaches it, nothing more happens;
-- an expansion or a create → `human map <name> --verbatim` with the words first, so the map keeps them before AI harness works; the event carries the new abstraction, the target abstraction, and for an expansion the highlighted raw text with its pins.
-
-A refusal comes back to the browser in the CLI's words, the text stays in the box, and nothing is marked.
-The "compile" button at the top right shows while a text differs from the map or a saved abstraction is not compiled yet.
-On "compile" the reader saves first, then the server appends one event to `human/server/events.jsonl` for each abstraction of that file marked not compiled:
-    the kind, the absolute paths of the map and the file, the abstraction id, the old text before the first save and the new text in the map, and for a code write the pins that reach the file
-    the reader shows the abstraction as compiling until claude is done.
-`human ack <seq>` removes the not-compiled mark of every event up to it.
-
-**Listening.** 
-Once per session, arm one persistent Monitor on `human watch` from the project root, with no pipe after it:  a filter such as `grep` can hold back the last event until the next one comes. 
-It prints every event AI harness has not finished — one JSON line each — then follows. 
-An event printed in an earlier session comes back with `"maybe_started": true`: check `human show` before you sync anything, the run may be half done. 
-When the event's run is complete, `human ack <seq>`; the queue advances and the reader drops the mark. Take the events in order, one at a time.
-
-**The run per event.**
-
-- `map` on human file: 
-    the user's abstraction text are in, so start at step 3 of the run, the code, the sync with `--for <entry>`, and last the pins into the user's abstraction text with a retext when they hold none.
-- `map` on a code file: 
-    the user told the file in their abstraction; write or change the code under those words, 
-    `human sync <file> --for <entry>`, 
-    `human sync` the other maps that pin the file, then pin the words with a retext when they hold none. 
-    A file made in the reader is empty: its map holds the words over no lines, and git has no old copy of it, so its first sync is `human sync <name> --old /dev/null`.
-
-- `retext`: 
-    Tead the diff of the old and the new text, the files the pins name with their lines. 
-    Compare what the old and the new text ask of the program, and decide the new code from the new text: 
-        it can add code, remove code, or both. 
-    Then `human sync <file>` once per changed file, 
-    `human sync <bare name>` for every human file that pins a changed file each with `--for <entry>` on the map the event names, because the code was written for those words and AI harness must not reword them , 
-    `human sync <that map> --stale <id>` for every note — each note names the map it waits on —, 
-    A retext that pins the new sentences into what they name. 
-    The user's entry may get a stale note of its own from the file syncs; the repair keeps the user's voice and warns when it changes a word.
-
-- `code`: 
-    the pins in the event say which abstraction ids stand on the changed file, and from which map. 
-    `human sync <bare name>` reresolves pins in a human file; 
-    `human sync <other file>` re-resolves a cross-file pin from another map. Mend an abstraction that the change made wrong.
-
-- `expand`: 
-    the user's abstractions are in with id, `entry`, flagged; 
-    `target` is the abstraction id they expand and `words` the highlighted raw text. 
-    Write or change the code under the words, `human sync` the maps that pin the file — `--for <entry>` on the map of `name` —, then a retext of `entry` that pins it into the code — never into `target`. 
-    Last, a retext of `target` that pins the highlighted words into an anchor of `entry` (`[the words](e<entry>:anchor words)`), so the target points down at the expansion.
-
-- `create`: 
-    the user's shorter abstraction over `target` is in with id `entry`, flagged; 
-    a retext of `entry` pins its heads with `e<target>:` into the anchors of `target`. 
-    It stands below `target` in the reader.
+When the user asks how a file or a piece works, read it and write human code for it: a short flow, one line per step, with abstraction links into the pieces. Show the text in the chat first. Write it into a `.human` file only when the user asks for that.
 
 
 
-**A new file.** 
-On `map`, `retext`, and `expand`, the abstraction text may ask for a thing no file of the project holds. 
-Make the file then, no comments, anywhere under the root except `human/`
-Give it the pins from the user's abstracion code into it
-The file list follows by itself.
+## Commands
+
+- `human --version`: prints the human version.
+- `human init [<folder>] [--port 8010]`: finds the project root that holds `human/human.json`, or makes `human/` in the folder. It writes the file list and the project id, migrates an old `human/` folder, makes `<project folder name>.human` when the project has no `.human` file, and runs `human serve`. Run it again after files are added or removed outside the reader.
+- `human serve [<folder>] [--port 8010] [--log]`: starts the human server, or gives the project to the server that runs. It prints the reader link (and the tailnet link when there is one).
+- `human fetch <link> [--json]`: prints the path of a local link. For a remote link it downloads the abstraction into `human/abs/` and prints its path, or the path and `cached` when the hash did not change. On a stop it prints `<state>: <reason>`.
+- `human login <link> [--iframe] [--json]`: logs in to the site of a locked link with the OAuth device flow. It prints `no login needed`, or `open <url> and write the code <code>`: give that line to the user. It waits until the user approves or the code expires, and saves the token in `~/.human/credentials`. `--iframe` logs in for the iframe of the abstraction.
+- `human sync <file> [<file> ...] [--source <file>#<id> ...] [--tries 4]`: finds the changed abstractions and pieces since the last compile, and updates the stale abstractions that link to them with one headless `claude` request. `--source` names the abstractions that the change was written for: they do not go stale. Each file must be in `human/human.json`.
+- `human watch [--once]`: prints the events that are not done and follows the queue. `--once` prints the events that wait now and stops.
+- `human ack <seq>`: marks the events up to `<seq>` done.
+- `human tip <file>.human --id <id> --words <words> --say <text>`: shows a tip in the reader at the words of that abstraction. `human tip --clear` removes it.
+- `human skills [--dest claude|droid|shared|all]`: installs the human skills for the AI harness.
+- `human update`: installs the newest human.
+- `human uninstall`: removes human, its skills and `~/.human`.
 
 
 
-## Pins
+## Link states
 
-An abstraction ties itself to real things with inline pins, written like a Markdown link:
+The reader shows the state of each abstraction link:
+- `lit`: the target exists, and its current hash is the hash at the last compile.
+- `changed`: the current hash is not the hash at the last compile. A compile sends a `link changed` event.
+- `copying`: `human fetch` downloads the target now.
+- `muted`: the target is gone: the file is not on disk, the URL answers "not found", or the abstraction id or the piece is not in the file.
+- `locked`: the source answers 401. Run `human login <link>`, then `human fetch <link>`.
+- `failed`, with a reason:
+  - `no answer`: the source gave no answer.
+  - `refused`: the source refused.
+  - `no human hash`: the answer has no `Human-Hash` header.
+  - `unsafe zip`: a path in the zip has `..`, is absolute or is a symlink.
+  - `no manifest`: the zip has no `manifest.json` at its root.
+  - `download stopped`: the download stopped.
+  - `cycle`: the abstraction links make a cycle.
 
-- `[the answerer](Hello)`
-    the words point at a **block** of the code file: a function or a class.
-- `[hello world](e1:the answer)`
-    the words point at an **anchor of an earlier abstraction**: abstraction 1's anchor whose bracketed words are `the answer`.
-- `[the other file](src/helper.py)`
-    the human code points at **another file of the project**, named by its path from the root; `[one piece](src/helper.py:load)` points at one block of it.
-- `[the gates](src/cmd_map.py:e1:the checking)`
-    the human code point at **an anchor of an abstrction of another file's map**:  abstraction 1 of `src/cmd_map.py`, its anchor `the checking`. 
-    This pin lives in a map of pure human code
-- `[the money side](payments)`
-    the human code points at **a map with pure human code**, by its bare name; 
-    `[the sum](payments:e1:the adding)` points at one anchor of one of its abstractions. 
-    These live in the human files only.
-
-
-The rules:
-
-- Pin the words that name the thing. The rest of the line stays plain text.
-- Anchor words are unique inside one text. Two pins cannot share the same bracketed words.
-- A block target must be a real block of the file. The CLI refuses a dead name.
-- An `e<id>:` target must name an existing abstarction and existing anchor words inside it. It cannot make a circle — the check runs over the whole graph of maps — and it never crosses a file border.
-- A pin into an abstraction must point at an abstarction that exists: map that entry first.
-- Layering runs one way: a shorter higher abstraction pins with `e<id>:` into a more detailed one and holds no lines of its own; the detailed one pins into the code. So the map reads: abstraction→ anchor → block → lines.
-- The layout carries no meaning.
-
-
-
-## Explain
-
-When the user asks how a file or a block works, read the file and write its abstraction. 
-The first abstraction of a code file covers the whole file.
-A shorter higher layer abstraction pins its heads with `e<id>:` into the anchors of the abstraction below it.
-
-**Show, then map.** 
-When the user asks in the terminal, show the abstraction text and stop, even when the message sounds like approval in advance; on "map it", pipe the exact text into the tool:
-
-```bash
-human map <code_file> --block <name> <<'EOF'
-<the abstraction, verbatim>
-EOF
-```
-
-Leave `--block` out for a whole-file abstraction. 
-`human map <bare name>` map the a human file. 
-The run makes no compiler call: the tool checks every pin, refuses duplicates, dead names and circles, and appends one entry.
-
-
-
-## Report
-
-After a map, report in this order: 
-    the new abstraction, id, block, lines, and its pins, how many into the code and how many into earlier abstraction; 
-    the coverage, covered code lines out of all; the warnings of `human show` and any abstraction marked stale;
-After a retext, an undo or a sync, say what changed and confirm with `human show <code_file>`.
-
-
-
-## Rewrite
-
-A new rewrite may change anything except the anchors other entries point at; 
-the tool refuses a text that drops one. 
-When an abstraction text changed, the human code that point into this one are marked stale; repair each with `human sync <map> --stale <id>` on the user's abstraction. 
-A retext never takes a stale mark off the entry itself — only the repair does, so the tool knows the mending happened.
-
-On an abstraction flagged as the user's, a retext is pins only, and one changed character is refused; 
-`--verbatim` is the road for new words of the user, and the origin is reset. 
-
-
-
-## Rollback
-"Rollback" or "undo": `human undo <code_file>` removes the last abstraction, and `--entry <id>` one specific abstraction; 
-an abstraction that other entries point into cannot go before them.
+A compile is refused while a link of the file is `muted`, `locked` or `failed`.
 
 
 
 ## Rules
 
-- One project can hold many files;
-- When the code changes later, `human sync <code_file>`: exactly once per change, against the exact last-synced old version (`--old <file>` when it is not git HEAD). 
-    Add `--for <id>` when the change was written for the words of abstraction `<id>`: that abstratction follows the code with no reword. 
-    Then `human sync <bare name>` for every human file whose pins reach the change,
-    `human sync <that map> --stale <id>` when a file's abstraction made an abstraction stale there.
-- `human sync`, leads an abstraction, because AI harness rewords it when the code forces it: the smallest edit, in the user's voice, and the tool prints a warning with the changed lines. The origin stays in the map; 
-- An abstraction mapped before the flag existed is flagged with `human retext <map> <id> --verbatim` and its own text — no word changes, the abstraction becomes the user's.
+- Write code with no comments and no docstrings.
+- Read and write every file as UTF-8.
+- Every code file must parse.
+- Never change the user's words in a `.human` file. Add links only.
+- Never write a file in `human/`.
+- Run `human sync` once per change, and ack an event only when its run is complete.

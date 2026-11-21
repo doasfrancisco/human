@@ -1,0 +1,50 @@
+::: 1
+human sync <file> [<file> ...] [--source <file>#<abstraction id> ...]:
+    stop if a file is [not in human/human.json](abs:compiler/cli/human/sync.py#listed_files)
+
+    [changed abstractions](abs:compiler/cli/human/sync.py#body_of):
+        all abstractions whose text is different from its snapshot at the hash at the last compile
+        if the abstraction id is in the snapshot but not in the file:
+            the [abstraction is deleted](abs:compiler/cli/human/sync.py#target_texts). its new text is "deleted"
+    [changed pieces](abs:compiler/cli/human/sync.py#piece_of):
+        all pieces whose lines different from its snapshot at the hash at the last compile or git HEAD
+        id is the [piece name](abs:compiler/cli/human/pieces.py#piece_spans)
+        if the piece name is in the snapshot but not in the code file:
+            the piece is deleted. its new lines are "deleted"
+
+    [stale abstraction](abs:compiler/cli/human/sync.py#find_stale):
+        .human abstractions linked to a changed .human, code file, human abstraction or changed piece
+        it doesn't include:
+            [abstractions in --source](abs:compiler/cli/human/sync.py#parse_sources)
+            if abstraction link hash at the last compile is the current hash
+    
+
+    if [no stale abstraction](abs:compiler/cli/human/sync.py#cmd_sync): stop
+    while answer is not ready:
+        [try again up to --tries times](abs:compiler/cli/human/sync.py#ask). 4 by default
+
+        send [one request](abs:compiler/cli/human/sync.py#build_prompt) to the [headless ai compiler](abs:compiler/cli/human/sync.py#ask_claude):
+            for each [changed abstraction or piece](abs:compiler/cli/human/sync.py#change_text):
+                old text
+                new text or "deleted"
+                diff
+            stale abstractions text
+            rules:
+                ai compiler decides if to update stale abstraction
+                if yes:
+                    edit and keep text style
+                if a stale abstraction links to a deleted abstraction or piece:
+                    remove the link or link to the new abstraction or piece
+
+        if [text is empty](abs:compiler/cli/human/sync.py#make_check), abstraction wasn't stale, link doesn't exist, or a link to a deleted abstraction or piece is not updated:
+            [include error in request](abs:compiler/cli/human/sync.py#ask) to headless ai compiler
+            try again
+
+
+    [update the .human files](abs:compiler/cli/human/sync.py#write_answers)
+    for each abstraction link to a changed abstraction or piece:
+        [hash at the last compile becomes its current hash](abs:compiler/cli/human/sync.py#settle)
+    print:
+        [diff of each changed stale abstraction](abs:compiler/cli/human/sync.py#unified)
+        [command to sync its file](abs:compiler/cli/human/sync.py#cmd_sync)
+:::

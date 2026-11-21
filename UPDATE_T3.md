@@ -1,5 +1,15 @@
 # Update t3code on signal
 
+## Update
+
+```bash
+t3 update --yes
+```
+
+# Previous update steps
+
+Until 2026-11-13, with npm and the hand-made t3.service.
+
 ## Use the node of t3.service
 
 ```bash

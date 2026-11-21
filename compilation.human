@@ -1,0 +1,56 @@
+::: 1
+# COMPILATION EVENT MODEL
+
+[compilation event](abs:compiler/cli/human/cmd_watch.py#event_of):
+    json line structure:
+        kind: new, edit, create, delete or link changed
+        file name and path
+        abstraction id
+        old text and the new
+        [event number](abs:compiler/cli/human/cmd_watch.py#append_event)
+
+        if link changed:
+            for each abstraction link in the mark:
+                the abstraction link
+                the hash at the last compile and the current hash
+        if create: the abstraction id to link
+
+    [saved in order](abs:compiler/cli/human/cmd_watch.py#append_event) in [human/server/events.jsonl](abs:compiler/cli/human/cmd_watch.py#events_path)
+
+
+
+# COMPILATION
+
+if [human watch](abs:compiler/cli/human/cmd_watch.py#cmd_watch) ran by ai harness:
+    ai harness [takes events in order](abs:compiler/cli/human/skills/human/SKILL.md#Listening)
+
+
+    [decides compilation complexity](abs:compiler/cli/human/skills/human/SKILL.md#Complexity)
+    conditional to the complexity:
+        choose the agent architecture to compile it
+        if claude code:
+            ultracode
+            X number of agents working, verifying and testing compilation
+            simple compilation
+
+
+    if new, edit or delete event:
+        read the old and the new text of the abstraction in the event
+    if link changed event:
+        for each abstraction link in the event:
+            run [human fetch](abs:compiler/cli/human/fetch.py#cmd_fetch) <link>
+            read the diff between the [snapshot of the last compile](abs:compiler/cli/human/protocol.py#snapshot_file) in human/snapshots and the downloaded abstraction in human/abs, or the local file
+
+    [compile human code and write code](abs:compiler/cli/human/skills/human/SKILL.md#The run per event):
+        with no comments
+        [code files must parse](abs:compiler/cli/human/sync.py#check_parse)
+    add abstraction links in the human code that link to the code written. don't change the .human words.
+
+
+    [human sync](abs:compiler/cli/human/sync.py#cmd_sync) <each .human file compiled> <each code file changed> --source <file>#<abstraction id> of each event compiled
+    reads the sync diffs
+    keeps or reverts each change
+    for each kept change: runs human sync <its file>
+
+    run [human ack](abs:compiler/cli/human/cmd_watch.py#cmd_ack) <event_number>
+:::

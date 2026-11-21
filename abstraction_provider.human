@@ -1,0 +1,68 @@
+::: 1
+.md file with [v0.0.1 instructions](abs:ABSTRACTION_PROVIDER.md#Version 0.0.1) for abs providers:
+
+    [abs providers](abs:ABSTRACTION_PROVIDER.md#Abstraction providers) keep and optionally run the abstractions
+
+    for each abstraction:
+        [calculate the abstraction hash](abs:ABSTRACTION_PROVIDER.md#Abstractions and hashes)
+        generate the abstraction link to download it
+    if the abstraction changes:
+        change the abstraction hash
+            
+    abstraction link serves the abstraction:
+        [HEAD](abs:ABSTRACTION_PROVIDER.md#HEAD) <link>:
+            send only the headers and abstraction hash in header Human-Hash
+        [GET](abs:ABSTRACTION_PROVIDER.md#GET and the zip) <link>:
+            send:
+                [abstraction files zip](abs:ABSTRACTION_PROVIDER.md#GET and the zip)
+                [manifest.json](abs:ABSTRACTION_PROVIDER.md#manifest.json) at its root
+                Human-Hash header
+    
+            manifest = {
+                "version": "0.0.1",
+                "name": "onboarding",
+                "open": "onboarding.human",
+                "iframe": "https://<external place>/onboarding/3c81e0a/"
+            }       
+
+    optionally, if providers run an abstraction:
+            includes an iframe link in the manifest
+            
+            [the iframe page](abs:ABSTRACTION_PROVIDER.md#Run an abstraction in an iframe):
+                lets other sites show it in a frame:
+                    sends no X-Frame-Options header
+                    sends Content-Security-Policy: frame-ancestors *
+                uses only partitioned cookies
+                does not navigate the top page:
+                    links open in the frame, or in a new tab with target="_blank"
+
+            when page loads in frame, [send message to the editor](abs:ABSTRACTION_PROVIDER.md#Messages to the editor):
+                if the session is good: window.parent.postMessage({ "human": "ready" }, "*")
+                if there is no session: window.parent.postMessage({ "human": "login" }, "*")
+
+
+    [answer 401](abs:ABSTRACTION_PROVIDER.md#401 answers):
+        if HEAD or GET request to abstraction link or iframe:
+            answer 401 includes header  "WWW-Authenticate: Bearer resource_metadata="https://<provider>/.well-known/oauth-protected-resource"
+
+    if login is necessary to download:
+        if no valid token in authorization header: answer 401
+
+        [serve the oauth device flow](abs:ABSTRACTION_PROVIDER.md#Login for downloads) (RFC 8628):
+            accept client_id "human" with no registration
+            give a refresh token with the token
+            /.well-known/oauth-protected-resource names the login server (RFC 9728)
+            the login server serves /.well-known/oauth-authorization-server (RFC 8414) with:
+                device_authorization_endpoint: gives the short code and the URL the user opens
+                token_endpoint: gives the token after the user approves, and a new token for a refresh token
+        
+    if [login is necessary to see the iframe](abs:ABSTRACTION_PROVIDER.md#Login for the iframe):
+        assume human will send a POST with the token to the iframe link
+        if the token is not valid: answer 401
+        else: answer { "url": <signed url that expires in minutes> }
+
+        when the human web editor loads the signed url:
+            check the signature and the expiry
+            set a partitioned session cookie
+            redirect to the iframe link with no signature
+:::
