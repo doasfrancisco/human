@@ -1,0 +1,20 @@
+::: 1
+[find_root_or_none](abs:compiler/cli/human/helpers.py#find_root_or_none)(path)
+ given a path return the folder at or above path that holds human/human.json
+ if no folder holds it, return none
+
+[find_root](abs:compiler/cli/human/helpers.py#find_root)(path)                  
+ given a path return the folder at or above path that holds human/human.json
+ if no folder holds it, stop and tell the user to run human init at the project root
+
+
+[rel_name](abs:compiler/cli/human/helpers.py#rel_name)(code_path, root=None)
+ the path of a file from the root, like src/app.py
+ if the path is the root, return the root folder name
+ if no root is given, find it with find_root
+
+[project_id](abs:compiler/cli/human/helpers.py#project_id)(root)
+ read the project id from human/human.json
+ if no project id, raise an error that tells the user to run human init once at the root
+ human serve uses it to find the project in [~/.human/projects.json](abs:compiler/cli/human/__init__.py#add_project)
+:::

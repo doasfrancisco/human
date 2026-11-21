@@ -1,0 +1,131 @@
+::: 1
+# HELPER FUNCTIONS
+
+[esc](abs:compiler/cli/human/reader/web.html#esc)
+makes text safe to show on a page                        
+
+[msg](abs:compiler/cli/human/reader/web.html#msg)
+shows one line when there is nothing to read              
+        
+[drawer](abs:compiler/cli/human/reader/web.html#drawer)
+opens and hides the tree on a narrow screen
+
+     keeps the words you typed in one part in browser storage, or drops them   ([storeTyped](abs:compiler/cli/human/reader/web.html#storeTyped))
+     gives the record of a file, or makes an empty one   ([record](abs:compiler/cli/human/reader/web.html#record))
+     puts the text in the record and splits a .human file into its parts and abstractions   ([setText](abs:compiler/cli/human/reader/web.html#setText))
+     asks for human.json, or gives nothing when it did not change  ([loadList](abs:compiler/cli/human/reader/web.html#loadList))
+     builds the file tree for one project         ([buildTree](abs:compiler/cli/human/reader/web.html#buildTree))
+     gives every file and every empty folder of the tree   ([treePaths](abs:compiler/cli/human/reader/web.html#treePaths))
+     every 5 seconds asks for human.json again, builds the tree again if a file is new or deleted, and reads the open file again  ([refreshFiles](abs:compiler/cli/human/reader/web.html#refreshFiles))
+     asks again for the links metadata whose stamp changed   ([redrawEdited](abs:compiler/cli/human/reader/web.html#redrawEdited))
+     asks the server to make a file, then opens it   ([makeNamed](abs:compiler/cli/human/reader/web.html#makeNamed))
+     shuts the box for the name of a new file       ([newClose](abs:compiler/cli/human/reader/web.html#newClose))
+             
+[treeLast](abs:compiler/cli/human/reader/web.html#treeLast)
+finds the row above the empty space you clicked 
+
+[treeRoots](abs:compiler/cli/human/reader/web.html#treeRoots)
+finds the roots the tree draws in            
+
+[treeRows](abs:compiler/cli/human/reader/web.html#treeRows)
+gives every row of the tree                   
+
+[newOpen](abs:compiler/cli/human/reader/web.html#newOpen)
+opens that box under a row, empty, and keeps that row's folder for the enter
+
+     finds the tree row you right clicked            ([treeRow](abs:compiler/cli/human/reader/web.html#treeRow))
+     gives the folder that row stands in             ([treeDir](abs:compiler/cli/human/reader/web.html#treeDir))
+     asks for the file when you open it, or gives nothing when it did not change   ([loadText](abs:compiler/cli/human/reader/web.html#loadText))
+     asks for the links metadata of a .human file in human/human_<name>.json   ([loadMeta](abs:compiler/cli/human/reader/web.html#loadMeta))
+     keeps the abstractions left open and the scroll of the file   ([putPlace](abs:compiler/cli/human/reader/web.html#putPlace))
+     opens a file with the abstractions left open and the scroll, and asks the server to read the links of a .human file. the first time, only the first abstraction that no abstraction links to is open   ([open](abs:compiler/cli/human/reader/web.html#open))
+     draws one abstraction link with its icon, its size and its state   ([linkHtml](abs:compiler/cli/human/reader/web.html#linkHtml))
+     turns the abstraction links of a text into links          ([linkedHtml](abs:compiler/cli/human/reader/web.html#linkedHtml))
+     says if the tip is for the open file            ([tipHere](abs:compiler/cli/human/reader/web.html#tipHere))
+     names where your typed words are held           ([dkey](abs:compiler/cli/human/reader/web.html#dkey))
+     gives the text of one part on disk          ([diskText](abs:compiler/cli/human/reader/web.html#diskText))
+     gives the text now shown, typed or on disk   ([shownText](abs:compiler/cli/human/reader/web.html#shownText))
+
+[dropStaleDrafts](abs:compiler/cli/human/reader/web.html#dropStaleDrafts)
+drops your typed words of a part when its text changes on disk. a new abstraction takes the next free id
+
+[differs](abs:compiler/cli/human/reader/web.html#differs)
+says if the typed words of a file differ from the disk
+
+     puts the typed words in the text of the file, drops the deleted abstractions and adds the new ones at the end   ([buildText](abs:compiler/cli/human/reader/web.html#buildText))
+
+[waitingFiles](abs:compiler/cli/human/reader/web.html#waitingFiles)
+says which files hold a writing not saved    
+
+[markSoon](abs:compiler/cli/human/reader/web.html#markSoon)
+puts the dots as soon as the tree stands
+
+[markWaiting](abs:compiler/cli/human/reader/web.html#markWaiting)
+puts a dot on those rows of the tree
+
+     shows each abstraction above the abstractions that link to it. same level: the earlier lines first   ([sorted](abs:compiler/cli/human/reader/web.html#sorted))
+     marks what still waits for claude          ([queuedMark](abs:compiler/cli/human/reader/web.html#queuedMark))
+     says which place holds the box           ([isEditing](abs:compiler/cli/human/reader/web.html#isEditing))
+     numbers the lines of a text              ([numbered](abs:compiler/cli/human/reader/web.html#numbered))
+     numbers the lines of the writing box     ([gutter](abs:compiler/cli/human/reader/web.html#gutter))
+     draws the writing box                      ([editorHtml](abs:compiler/cli/human/reader/web.html#editorHtml))
+     draws the words of one part, and the tip arrow on its line   ([readHtml](abs:compiler/cli/human/reader/web.html#readHtml))
+     draws one abstraction with its header, folded or open   ([blockHtml](abs:compiler/cli/human/reader/web.html#blockHtml))
+     draws the parts of a .human file, then its abstractions in order   ([humanHtml](abs:compiler/cli/human/reader/web.html#humanHtml))
+     numbers the lines of the code      ([codeSlotHtml](abs:compiler/cli/human/reader/web.html#codeSlotHtml))
+     shows the save button and the compile button   ([header](abs:compiler/cli/human/reader/web.html#header))
+     draws the open file again and keeps the page where you had scrolled it   ([render](abs:compiler/cli/human/reader/web.html#render))
+     
+[fit](abs:compiler/cli/human/reader/web.html#fit)
+makes the box as tall as its text and its sideways bar without moving the page
+
+     puts the caret in the new box without moving the page        ([focusEditor](abs:compiler/cli/human/reader/web.html#focusEditor))
+     holds what you typed while the page redraws     ([keep](abs:compiler/cli/human/reader/web.html#keep))
+     takes the words out of the open box          ([keepBox](abs:compiler/cli/human/reader/web.html#keepBox))
+     finds the letter you clicked                 ([caretAt](abs:compiler/cli/human/reader/web.html#caretAt))
+     finds that letter in the raw text        ([rawBefore](abs:compiler/cli/human/reader/web.html#rawBefore))
+     opens the writing box at the letter you clicked   ([startEdit](abs:compiler/cli/human/reader/web.html#startEdit))
+     moves the line or each selected line four spaces right, or left with shift   ([edIndent](abs:compiler/cli/human/reader/web.html#edIndent))
+     sends one ask to the server                        ([post](abs:compiler/cli/human/reader/web.html#post))
+     shuts the little menu                      ([menuClose](abs:compiler/cli/human/reader/web.html#menuClose))
+     lights the lines of a piece                ([flashPiece](abs:compiler/cli/human/reader/web.html#flashPiece))
+     unfolds an abstraction, scrolls to it and lights it   ([jump](abs:compiler/cli/human/reader/web.html#jump))
+
+[save](abs:compiler/cli/human/reader/web.html#save)
+reads the file again, puts the typed words in its text and sends it with the etag it read. if refused: shows the reason and keeps the typed words
+
+[compile](abs:compiler/cli/human/reader/web.html#compile)
+saves the file, then asks the server to compile it. if an abstraction link of the file is muted, locked or failed: shows its words
+
+     every three seconds asks for the events still waiting and the abstractions not compiled yet   ([pollQueue](abs:compiler/cli/human/reader/web.html#pollQueue))
+     opens a new abstraction with the next free id. for a code file, in <file>.human with a link to the file   ([newAbstraction](abs:compiler/cli/human/reader/web.html#newAbstraction))
+     after "delete <id>?" is confirmed, deletes the abstraction and saves. if refused: puts it back   ([deleteSend](abs:compiler/cli/human/reader/web.html#deleteSend))
+
+[showCard](abs:compiler/cli/human/reader/web.html#showCard)
+shows the link card under an abstraction link: the target, copy, edit and unlink. if locked: "log in". if failed: the reason and "fetch again"
+
+     leaves the words of a link as plain text      ([unlinkEl](abs:compiler/cli/human/reader/web.html#unlinkEl))
+     opens the edit link card with the words and the target   ([openEditCard](abs:compiler/cli/human/reader/web.html#openEditCard))
+     lists the files, abstractions and urls that match the words   ([candidates](abs:compiler/cli/human/reader/web.html#candidates))
+     turns the text into an abstraction link to the target chosen   ([edApply](abs:compiler/cli/human/reader/web.html#edApply))
+
+[openLink](abs:compiler/cli/human/reader/web.html#openLink)
+keeps the place left and asks the state of the link. muted: opens nothing. locked or failed: shows the link card. else: opens the target
+
+     keeps the file, the abstractions open and the scroll   ([keepPlace](abs:compiler/cli/human/reader/web.html#keepPlace))
+     returns to a place kept, for back and forward   ([goPlace](abs:compiler/cli/human/reader/web.html#goPlace))
+     opens a file of the project and goes to its abstraction or piece   ([goLocal](abs:compiler/cli/human/reader/web.html#goLocal))
+     opens a target of the project in the reader, else runs human fetch on the link and opens the target in the panel   ([openTarget](abs:compiler/cli/human/reader/web.html#openTarget))
+     runs human fetch again from the link card     ([fetchAgain](abs:compiler/cli/human/reader/web.html#fetchAgain))
+     runs human login and shows the short code, a copy button and the url   ([logIn](abs:compiler/cli/human/reader/web.html#logIn))
+
+[openPanel](abs:compiler/cli/human/reader/web.html#openPanel)
+opens the target in the panel. an image, pdf, video or audio shows in it, else it asks the server for the tree of the target. a downloaded abstraction is read only
+
+     shows the name, type, size and path or url    ([panelHead](abs:compiler/cli/human/reader/web.html#panelHead))
+     shows the file tree of the target, the editor and the iframe   ([panelTree](abs:compiler/cli/human/reader/web.html#panelTree))
+     shows one file of the target in the editor     ([panelFile](abs:compiler/cli/human/reader/web.html#panelFile))
+     loads the iframe link in a sandbox frame. no "ready" in 5 seconds: asks for the signed url   ([frameStart](abs:compiler/cli/human/reader/web.html#frameStart))
+     asks the server for the signed url. if 401: shows "log in"   ([askSigned](abs:compiler/cli/human/reader/web.html#askSigned))
+     closes the panel                     ([closePanel](abs:compiler/cli/human/reader/web.html#closePanel))
+:::

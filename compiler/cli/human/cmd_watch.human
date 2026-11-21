@@ -1,0 +1,203 @@
+::: 1
+import json, the system, the shell, a lock, the clock, and three neighbours:
+[the helpers](abs:compiler/cli/human/helpers.py) — the project root —,
+[the preprocessor](abs:compiler/cli/human/preprocessor.py), which reads the abstraction links,
+and [the protocol](abs:compiler/cli/human/protocol.py), which reads and writes .human files and the link metadata
+
+FOLDER = server — the folder under human/ where a writing from the reader waits
+TEXT_KINDS = the four kinds of a text mark: new, edit, create, delete
+LOCK = one lock for the threads of the server; HELD = the projects whose marks lock is held now
+
+
+[save_writing](abs:compiler/cli/human/cmd_watch.py#save_writing)(root, name, text, base)
+    root is the project folder;
+    name is the path of the file from the root, as the reader sends it;
+    text is the whole file you wrote in the reader and sent with the
+    save button; base is the etag the file had when the reader read it.
+
+    ●  the tool checks the ask                                         ([refuse if](abs:compiler/cli/human/cmd_watch.py#refuse_path))
+    │     A name or a text that is not a string stops here.
+    │     A path that leaves the project, a path under human/, or a folder stops here.
+    │     When base is given and the file changed on disk after the reader read it,
+    │     the save stops with 409: the reader reads the file again, then you save again.
+    │
+    ●  a .human file is parsed and written                             ([save_human](abs:compiler/cli/human/cmd_watch.py#save_human))
+    │     A text that does not parse stops here.
+    │     A deleted abstraction that another abstraction links to stops the save:
+    │     unlink it first ([the holders of the links](abs:compiler/cli/human/protocol.py#holders)).
+    │     The file is written; a new file, or one not in human.json, goes into the file list.
+    │     Each abstraction is compared with the one on disk:
+    │         an id that was not there is new, or create when its words link to
+    │         an abstraction that was there before ([the target of a create](abs:compiler/cli/human/cmd_watch.py#create_target));
+    │         changed words, outer spaces not counted, are an edit with the old text;
+    │         an id that is gone is a delete with the old text.
+    │     Then the link metadata of the file is synced ([sync_meta](abs:compiler/cli/human/protocol.py#sync_meta)),
+    │     and the preprocessor reads the links of the file and the links that point at it.
+    │
+    ●  any other file is written as it is                              ([save_other](abs:compiler/cli/human/cmd_watch.py#save_other))
+    │     A new file goes into the file list. The preprocessor reads the links that
+    │     point at the file, so each abstraction that holds a changed one gets a link changed mark.
+    │
+    ●  the writing is marked as not compiled                          ([the mark](abs:compiler/cli/human/cmd_watch.py#mark_text))
+    │     The kind, the file, the abstraction id and the old text go into
+    │     human/server/not_compiled.json. A create adds the abstraction it links to as its target.
+    │     A second save on the same abstraction while the first mark
+    │     still waits adds no new mark, so the first old text holds.
+    │     A delete replaces the waiting marks of the abstraction with one delete mark,
+    │     which keeps the old text of a waiting edit. A save that brings the
+    │     abstraction back makes the delete mark an edit.
+    │
+    ●  the reader gets the marks
+          The marks of the save, each link changed mark the save made or changed,
+          and the new etag of the file. Nothing joins the
+          queue until you push the compile button.
+
+[compile_saved](abs:compiler/cli/human/cmd_watch.py#compile_saved)(root, name)
+    name is the .human file whose compile button you pushed.
+
+    ●  the tool checks the file
+    │     A file that is not a .human file, that leaves the project, or that does not parse stops here.
+    │     The preprocessor reads the links of the file; a link that is muted, locked
+    │     or failed stops the compile with 409, and the reader gets those links.
+    │
+    ●  the tool makes one event from each waiting mark of the file    ([the event of a mark](abs:compiler/cli/human/cmd_watch.py#event_of))
+    │     The kind, the file, its absolute path, the abstraction id,
+    │     the old text, and the new text as it is now in the file.
+    │     A create carries its target.
+    │     A link changed carries each changed link: the link, the hash at the last compile,
+    │     the current hash, the snapshot of the last compile and the file of the link in the project.
+    │     A mark gives no event and is dropped when its abstraction is gone or its text is the old text
+    │     again, or when none of its links is changed now.
+    │
+    ●  each event joins the queue                                     ([the queue](abs:compiler/cli/human/cmd_watch.py#append_event))
+          The mark keeps the number of its event, so the reader knows it is compiling.
+          The reader gets the event numbers and how many went to the ai harness,
+          or that nothing saved waits for a compile.
+
+[cmd_watch](abs:compiler/cli/human/cmd_watch.py#cmd_watch)(a)
+    a is what you typed: human watch, or human watch --once.
+
+    ●  claude arms it once per session, from the project root
+    │     The tool says once that no pipe filter must follow it, because a filter can hold back the last event.
+    │     The preprocessor reads every abstraction link of the project ([read_all](abs:compiler/cli/human/cmd_watch.py#read_all)):
+    │     in a thread beside the watch, or first with --once.
+    │     Every event not yet done is printed, one JSON line each, in the
+    │     order it came. An event printed in an earlier session comes with
+    │     maybe_started true, so claude checks the files before it syncs anything.
+    │     An event with no file name is not printed.
+    │
+    ●  the tool follows
+          Every second it reads the queue again ([the events](abs:compiler/cli/human/cmd_watch.py#read_events)) and prints
+          what is new. The cursor's seen mark moves to the last printed
+          event ([the cursor](abs:compiler/cli/human/cmd_watch.py#read_cursor)). With --once it prints and stops.
+
+[cmd_ack](abs:compiler/cli/human/cmd_watch.py#cmd_ack)(a)
+    a holds the number of the event claude finished: human ack 3.
+
+    ●  the tool settles the links of each event up to the number     ([the links of an event](abs:compiler/cli/human/cmd_watch.py#ack_keys))
+    │     A link changed event settles its links. A new, edit or create event syncs the
+    │     link metadata of its file first, then settles every link of its abstraction.
+    │     A settled link keeps a snapshot, its hash at the last compile becomes the current hash,
+    │     and it leaves the link changed mark ([settle_rows](abs:compiler/cli/human/protocol.py#settle_rows)).
+    │     A settled link that is now muted is printed.
+    │
+    ●  the tool moves the done mark
+          The number must be above the last done and not beyond the last
+          event; otherwise the tool says what is done and what is last.
+          The not-compiled marks whose events are now done are dropped.
+          The snapshots that no waiting event needs are removed ([prune_snapshots](abs:compiler/cli/human/protocol.py#prune_snapshots)).
+          Then it says how many events still wait. The reader drops the
+          compiling mark of the abstraction when the queue tells it the event is done.
+
+[pending](abs:compiler/cli/human/cmd_watch.py#pending)(root)
+    ●  the reader asks what still waits
+          The done and seen marks, and one line per event above done: its
+          number, kind, file, and abstraction id; and every not-compiled mark: its file,
+          abstraction id, kind, and the number of its event once it is sent. The reader
+          polls this to mark an abstraction as not compiled or compiling.
+
+
+
+# HELPER FUNCTIONS
+
+[folder](abs:compiler/cli/human/cmd_watch.py#folder)(root)
+ human/server/ under the root, made on first use
+
+[events_path](abs:compiler/cli/human/cmd_watch.py#events_path)(root)
+ the queue file, events.jsonl
+
+[cursor_path](abs:compiler/cli/human/cmd_watch.py#cursor_path)(root)
+ the cursor file, cursor.json
+
+[read_events](abs:compiler/cli/human/cmd_watch.py#read_events)(root)
+ every event of the queue, oldest first
+
+[read_cursor](abs:compiler/cli/human/cmd_watch.py#read_cursor)(root)
+ the done and seen marks; zero and zero when none
+
+[write_cursor](abs:compiler/cli/human/cmd_watch.py#write_cursor)(root, c)
+ writes the marks back
+
+[append_event](abs:compiler/cli/human/cmd_watch.py#append_event)(root, event)
+ numbers the event one above the last, stamps the moment, adds it
+
+[run_cli](abs:compiler/cli/human/cmd_watch.py#run_cli)(root, args, text)
+ runs the human command in the project folder with the text on its stdin; gives back whether it passed and what it printed. When human is one built program, it runs that program itself; otherwise it runs human through python. On windows the command runs with no console window, so no black window opens on each compile
+
+[marks_path](abs:compiler/cli/human/cmd_watch.py#marks_path)(root)
+ the not-compiled file, not_compiled.json
+
+[read_marks](abs:compiler/cli/human/cmd_watch.py#read_marks)(root)
+ every not-compiled mark; none when the file is missing or broken
+
+[marks_lock](abs:compiler/cli/human/cmd_watch.py#marks_lock)(root)
+ holds the lock of not_compiled.json for the threads and the processes; a thread that holds it already goes in again
+
+[write_marks](abs:compiler/cli/human/cmd_watch.py#write_marks)(root, marks)
+ writes the marks back, under the marks lock, through a temporary file with the process id in its name
+
+[group](abs:compiler/cli/human/cmd_watch.py#group)(kind)
+ link for a link changed mark, text for the other kinds
+
+[slot](abs:compiler/cli/human/cmd_watch.py#slot)(m)
+ what makes two marks the same: the file, the abstraction id, and text or link
+
+[unsent](abs:compiler/cli/human/cmd_watch.py#unsent)(m)
+ a mark that has no event number yet
+
+[change_marks](abs:compiler/cli/human/cmd_watch.py#change_marks)(root, fn)
+ reads the marks under the lock, changes them with fn, and writes them only when they changed
+
+[mark_text](abs:compiler/cli/human/cmd_watch.py#mark_text)(root, file, aid, kind, old_text, target)
+ adds a new, edit, create or delete mark, unless a text mark of the same abstraction still waits
+
+[mark_link](abs:compiler/cli/human/cmd_watch.py#mark_link)(root, file, aid, rec)
+ adds the link to the waiting link changed mark of the abstraction, or makes that mark
+
+[unmark_links](abs:compiler/cli/human/cmd_watch.py#unmark_links)(root, file, aid, links)
+ takes the links out of the waiting link changed mark; a mark with no link left is dropped
+
+[drop_marks](abs:compiler/cli/human/cmd_watch.py#drop_marks)(root, file, aid, group)
+ drops the waiting marks of one abstraction, all or of one group
+
+[clean_rel](abs:compiler/cli/human/cmd_watch.py#clean_rel)(name)
+ the path with / and no ./ in front
+
+[listed](abs:compiler/cli/human/cmd_watch.py#listed)(root, rel)
+ whether human.json lists the file
+
+[existing_ids](abs:compiler/cli/human/cmd_watch.py#existing_ids)(root, rel, cache)
+ the abstraction ids of a .human file as it is on disk
+
+[etag_of](abs:compiler/cli/human/cmd_watch.py#etag_of)(path)
+ the etag of a file, from its change time and its size
+
+[link_marks](abs:compiler/cli/human/cmd_watch.py#link_marks)(root)
+ the links of each waiting link changed mark, to see what a save changed
+
+[current_body](abs:compiler/cli/human/cmd_watch.py#current_body)(root, file)
+ the abstractions of a file as they are on disk now
+
+[link_source](abs:compiler/cli/human/cmd_watch.py#link_source)(root, p)
+ the file of a link in the project: the local path, or the downloaded abstraction in human/abs
+:::

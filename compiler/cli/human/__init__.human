@@ -1,0 +1,326 @@
+::: 1
+# FLAGS
+human: --version, prints the version of human;
+init and serve: --port <number>; serve: --log;
+skills: --dest claude, droid, shared or all;
+sync: --source <file>#<abstraction id>, --tries <number>;
+watch: --once, 
+ack: the number of the event
+fetch: --json; login: --iframe, --json;
+tip: --id, --words, --say, --clear;
+
+
+# COMMANDS
+
+[human init](abs:compiler/cli/human/__init__.py#cmd_init):
+    creates the human folder in the project.
+    create human/human.json with the list of the project's files and folders.
+    
+    if none yet, human/human.json gets a short random name as an id
+    prints the id and the count of files.
+    
+    if a folder above holds human/human.json, that folder is the project.
+    
+    [scan](abs:compiler/cli/human/protocol.py#scan_files) the project folder and its files
+    drop the human folder at the top, and .git, node_modules, __pycache__, .venv, venv, build, dist, .idea, .vscode folders
+    drop folders that hold a human/human.json of their own
+    pass the rest through [the sieve](abs:compiler/cli/human/protocol.py#is_ignored): the ignore list of human.json
+    the .human files go in human.json as any other file
+
+    [an old map explanation_<path>.json or abstraction_<path>.json becomes <path>.human beside its code file](abs:compiler/cli/human/migrate.py#migrate), and an old human/project.json with words becomes a human file named after the project folder.
+    if no human/abs/.gitignore: write it with "*"
+    if the project has no human file yet, make the first human file, named after the project folder, and print its name.
+
+    [runs human serve](abs:compiler/cli/human/__init__.py#serve_away)
+        if a human server already runs, give it the project
+        else start human serve away from the terminal; its print goes to human/server/serve.log
+        if the server does not answer in ten seconds: print the end of the log and stop
+
+    
+
+[human serve](abs:compiler/cli/human/__init__.py#cmd_serve):
+    finds the top of the project
+    [old maps of the project become .human files](abs:compiler/cli/human/migrate.py#migrate)
+    if server already runs, [give the server the project](abs:compiler/cli/human/__init__.py#hand_over), [print the reader's link](abs:compiler/cli/human/__init__.py#print_links), stop
+    else: 
+        start a server in port 8010 unless you say --port <number>
+        [write the project id and its folder in ~/.human/projects.json](abs:compiler/cli/human/__init__.py#add_project)
+        [write the port and the process in ~/.human/server.json](abs:compiler/cli/human/__init__.py#write_server), so the next serve finds the server on any port
+        [read every abstraction link of the project](abs:compiler/cli/human/__init__.py#start_read) in the background # preprocessor.human
+    
+    [read the list of projects](abs:compiler/cli/human/__init__.py#read_projects) in ~/.human/projects.json. 
+    [find project](abs:compiler/cli/human/__init__.py#project_root) by: /<project id>/ 
+    
+    print:
+        "Click <localhost address> to read your human code!"
+        if machine has tailnet and is not Windows, print "This is the tailnet <[tailnet address](abs:compiler/cli/human/__init__.py#tailnet_ip)> in case you need it : )", 
+    
+    [the server running on port <number>](abs:compiler/cli/human/__init__.py#FreshHandler), serves:
+        /<project>/..., a file of that project as it is on disk
+        /<project>/human/web.html, trees.js, shiki.js and protocol.js [from ~/.human](abs:compiler/cli/human/__init__.py#deploy_reader)
+        /human/human.json, [rebuilt](abs:compiler/cli/human/__init__.py#fresh_map) on every request, with [the time each human/human_<name>.json last changed](abs:compiler/cli/human/__init__.py#map_stamps)
+        /human/server/queue, the updates that are not worked yet by the ai harness.
+        /human/server/tip, the tip that [human tip](abs:compiler/cli/human/__init__.py#cmd_tip) saved
+        /human/server/update, the version of human and the newer one that is ready
+        /human/links?file=, [reads the abstraction links of a .human file](abs:compiler/cli/human/__init__.py#start_read_file) in the background
+        /human/link?file=&id=&link=, [reads one abstraction link](abs:compiler/cli/human/preprocessor.py#read_link) and answers its metadata
+        /human/piece?file=&piece=, [the first and the last line of a piece](abs:compiler/cli/human/__init__.py#piece_lines)
+        /human/tree?root=, [the files and folders of a project folder or of human/abs/..., with its manifest](abs:compiler/cli/human/__init__.py#tree_of)
+        /human/login?id=, [the state of a login](abs:compiler/cli/human/__init__.py#get_login)
+        /human/hello, with no project, the version of human
+    
+    the server takes [as JSON](abs:compiler/cli/human/__init__.py#read_body):
+        1. a save from the reader                — the name of a file, its text and the
+                                              etag of the copy the reader read; the
+                                              desk hands it to
+                                              [the queue](abs:compiler/cli/human/cmd_watch.py#save_writing),
+                                              which writes the file at once. When the
+                                              file changed on disk after the reader
+                                              read it, the save is refused. Each
+                                              abstraction that is new, edited or
+                                              deleted, and each abstraction whose
+                                              link changed, gets a not compiled mark
+        2. a compile from the reader             ([the compile](abs:compiler/cli/human/cmd_watch.py#compile_saved)) — the name of a
+                                              .human file; the preprocessor reads its
+                                              abstraction links. A muted, locked or
+                                              failed link stops the compile. Else each
+                                              not compiled mark of the file becomes
+                                              one compilation event # compilation.human
+        3. a new file from the reader            ([the new file](abs:compiler/cli/human/__init__.py#new_file)) — you name a
+                                              path from the top of the project; the
+                                              desk makes the file there, empty, and
+                                              puts it in the list of the book, so it
+                                              waits for its telling. A path that leaves
+                                              the project, goes into the human folder,
+                                              a folder the file tree skips, or a project of
+                                              its own, a path the
+                                              ignore list drops, or a file that is
+                                              already there is refused, with the reason
+
+        4. an abstraction link from the reader:
+            [fetch](abs:compiler/cli/human/__init__.py#fetch_link): runs human fetch <link> --json and answers its last JSON line
+            [login](abs:compiler/cli/human/__init__.py#start_login): runs human login <link> --json, with --iframe for an iframe link, and answers the short code and the url
+            [iframe](abs:compiler/cli/human/__init__.py#iframe_url): sends a POST with the token to the iframe link and answers its signed url, or "login needed" on 401
+
+        5. a project from a new serve on this machine ([the hand over](abs:compiler/cli/human/__init__.py#take_project)):
+            add it to the list of projects and read its abstraction links in the background.
+            a project from another machine is refused.
+
+        6. a tip that ended in the reader: delete human/server/tip.json
+        7. an update: [restart as the newer human when no knock writes and no event waits](abs:compiler/cli/human/__init__.py#idle)
+
+        8. Any other writing gets "not found". Every answer
+            carries "do not keep me" ([the note](abs:compiler/cli/human/__init__.py#end_headers)), so a
+            reload never shows an old copy, and the desk stays quiet
+            unless you add --log ([the mute](abs:compiler/cli/human/__init__.py#log_message)).
+            A save the desk refuses still prints a line with the time,
+            the file and the reason.
+
+[human sync](abs:compiler/cli/human/sync.py#cmd_sync) <file> [<file> ...] [--source <file>#<abstraction id> ...]
+    [syncs the abstractions a change of these files made stale](abs:sync.human#1)
+
+[human fetch](abs:compiler/cli/human/fetch.py#cmd_fetch) <link>, [human login](abs:compiler/cli/human/login.py#cmd_login) <link>
+    [download an abstraction link, log in to its site](abs:top_human.human#1)
+
+[human watch / human ack <number>](abs:compiler/cli/human/cmd_watch.py)
+    print every abstraction event ai harness has not compiled, one line each
+    each event stays at a queue for the next print; 
+    if --once, print and returns.
+    if ack <number>, 
+        mark the events up to that number as compiled, keep a snapshot of their abstraction links
+        and say how many events still wait for compilation
+
+[human tip](abs:compiler/cli/human/__init__.py#cmd_tip) <.human file> --id <abstraction id> --words <words in it> --say <words>
+    stop if the file is not a .human file of the project, has no abstraction with that id, or the words are not in it
+    save the tip in human/server/tip.json
+    the reader shows the tip on those words on its next open, and asks to compile
+    --clear deletes the tip
+
+[human skills](abs:compiler/cli/human/__init__.py#cmd_skills)
+    copy the skill folders, 
+    save to ai harnesses skill folders
+
+[human update](abs:compiler/cli/human/__init__.py#cmd_update)
+    works only on the built human program, else stop
+    on Windows, first make human point at this version if it points at none, and put human on the path
+    read the newest version, download it and put the skills of that version in place
+    on Windows, then delete the old versions, but keep this version and the new one
+    if no newer version, print that this human is the newest
+    else print the new version is installed
+
+[human uninstall](abs:compiler/cli/human/__init__.py#cmd_uninstall)
+    works only on the built human program, else stop
+    delete the human skill folders from the ai harnesses skill folders
+    delete ~/.human and the human command, then print that human is uninstalled
+:::
+
+::: 2
+●  you open the door                                    ([the shelf](abs:compiler/cli/human/__init__.py#cmd_serve))
+  │     You type: human serve.
+  │     The tool climbs to the top of the project — the folder
+  │     that holds human/ — so the command works from any
+  │     folder inside the project.
+  │     It [moves the old maps](abs:compiler/cli/human/migrate.py#migrate) of the project into
+  │     .human files, when it finds any.
+  │     It reads the id of the project in human/human.json. A
+  │     project with no id stops here, with the reason.
+  │     Then it knocks on the door that ~/.human/server.json
+  │     names, or on door 8010 of your machine. When a
+  │     human server already stands there, the tool gives it
+  │     this project, prints the addresses, and ends: one
+  │     server reads all your projects. When that server
+  │     refuses the project, the tool stops with its reason.
+  │     When no server answers, all that the tool prints from
+  │     now on goes to your screen and also into
+  │     human/server/serve.log, so you can read it later. When
+  │     human init started the server, the print already goes
+  │     to that log, and the tool does not write it two times.
+  │     When no server answers, the tool writes the project
+  │     into the list of projects in its own folder, ~/.human,
+  │     copies the reader there when the copy is old or not
+  │     there, takes door 8010 and stands there. On Windows the
+  │     door opens only to this machine; on other machines it
+  │     opens to other machines too, such as your tailnet.
+  │     When another program, or a human server older than
+  │     this one, holds the door, the tool stops and tells you
+  │     so.
+  │     It [writes its door and its process](abs:compiler/cli/human/__init__.py#write_server) in
+  │     ~/.human/server.json, so the next serve finds it, and
+  │     the [preprocessor](abs:compiler/cli/human/__init__.py#start_read) reads every abstraction link
+  │     of the project in the background.
+  │     It prints the addresses to read at; each address
+  │     carries the id of the project.
+  │     While it stands, it looks for a newer human once each
+  │     hour and gets it ready, when it runs as a downloaded
+  │     program.
+  │
+  ●  the browser knocks                             ([the fresh copy](abs:compiler/cli/human/__init__.py#FreshHandler))
+  │     You open http://localhost:8010/<id>/human/web.html.
+  │     Each thing on the page — the reader, the .human files,
+  │     their link metadata, the code —
+  │     is one knock: "give me this file".
+  │     The knocks of one page go on one line that the tool keeps
+  │     open, and it closes a line that stays quiet for 30
+  │     seconds.
+  │     The [first part of each knock](abs:compiler/cli/human/__init__.py#project) names the
+  │     project by its id. The tool finds the project in its
+  │     list; a knock for an id it does not know, or for a
+  │     project with no human/human.json, gets "no project".
+  │     When the tool takes a project, and when it starts with
+  │     a project, the preprocessor reads every abstraction
+  │     link of that project in the background.
+  │     A knock for the bare id goes on to the reader.
+  │     The reader itself comes from the tool's own folder, the
+  │     same for every project.
+  │     The tool hands out only files under the top of the
+  │     project, never anything above it.
+  │     The page asks for each .human file and its link metadata
+  │     in human/human_<name>.json as plain files.
+  │     It can ask the preprocessor to [read the links](abs:compiler/cli/human/__init__.py#start_read_file)
+  │     of one .human file again, or [one link](abs:compiler/cli/human/preprocessor.py#read_link) when you
+  │     open it. It can ask for the [lines of a piece](abs:compiler/cli/human/__init__.py#piece_lines)
+  │     to light, and for the [files of a folder](abs:compiler/cli/human/__init__.py#tree_of) of the
+  │     project or of human/abs, with its manifest.
+  │     It can ask for the tip of human tip, and drop it when
+  │     the tip ends.
+  │     A knock for /human/hello, with no project, gets the
+  │     version of the tool, so a new serve knows a human
+  │     server stands at the door.
+  │
+  ●  the reader sends a writing back
+  │     In the reader you can write yourself: the words of a
+  │     .human file, or the code of a file. The writing comes back
+  │     as its own knock, with the etag of the copy the reader
+  │     read. When the file changed on disk after that, the tool
+  │     refuses the writing and the reader reads the file again.
+  │     Else the tool [writes it into the file](abs:compiler/cli/human/cmd_watch.py#save_writing) at
+  │     once and keeps it as saved. Each abstraction that is new,
+  │     edited or deleted, and each abstraction whose link
+  │     changed, gets a not compiled mark.
+  │     When you compile the file, the preprocessor reads its
+  │     links: a muted, locked or failed link [stops the compile](abs:compiler/cli/human/cmd_watch.py#compile_saved).
+  │     Else its marks go as events into the queue in human/server/,
+  │     where the agent takes them with human watch.
+  │     The page can also ask for that queue and see what still
+  │     waits.
+  │
+  ●  the reader asks for a new file                  ([the new file](abs:compiler/cli/human/__init__.py#new_file))
+  │     In the reader you can name a path from the top of the
+  │     project. The tool makes the file there, empty, and puts
+  │     it in the list of files in human/human.json, so it waits
+  │     for its telling. It refuses, with the reason, a path that
+  │     leaves the project, goes into the human folder, a folder
+  │     the file tree skips, or a project of its own, a path the
+  │     ignore list drops, or a file that is already there.
+  │
+  ●  the reader opens an abstraction link                ([the fetch](abs:compiler/cli/human/__init__.py#fetch_link))
+  │     When the target of a link is not here, or you push
+  │     "fetch again", the tool runs human fetch on the link and
+  │     answers what it said.
+  │     When the source needs a login, the tool runs
+  │     [human login](abs:compiler/cli/human/__init__.py#start_login) and answers the short code and
+  │     the url at once; the reader asks for the
+  │     [state of the login](abs:compiler/cli/human/__init__.py#get_login) until it ends. The tool
+  │     forgets a login ten minutes after it ends.
+  │     For an iframe link, the tool [sends a POST with the token](abs:compiler/cli/human/__init__.py#iframe_url)
+  │     and answers the signed url, or "login needed".
+  │     A knock that is not a writing, a compile, a new file, a
+  │     fetch, a login, an iframe, a tip or an update gets
+  │     "not found".
+  │
+  ●  every answer says: do not keep me                    ([the note](abs:compiler/cli/human/__init__.py#end_headers))
+  │     The tool marks each file it hands out, so the browser
+  │     asks fresh next time instead of showing an old copy.
+  │     This is why a changed file shows up on a plain reload.
+  │     The tool also writes on each text file the time it last
+  │     changed. When the file did not change since the copy the
+  │     browser holds, the tool answers "not changed" and sends
+  │     no file, so the browser shows its own copy at once.
+  │
+  ●  the tool stands at the door until you stop it
+        Ask after ask, it answers. Ctrl-c closes the door.
+        When the door closes, the tool [deletes ~/.human/server.json](abs:compiler/cli/human/__init__.py#clear_server).
+        Only a writing, a compile, a new file, a fetch or a tip changes the project; every
+        other knock reads and leaves it as it is, but the
+        preprocessor writes the link states in human/human_<name>.json.
+        The page can ask if a newer human is ready. When you
+        tell it to update, the tool [waits](abs:compiler/cli/human/__init__.py#idle) until no
+        knock is writing and no writing waits in the queue of
+        any project, then closes the door and starts again as
+        the newer human.
+
+──────────────────────────────────────────────────────────────
+  when the answer is not a file                         ([the answer](abs:compiler/cli/human/__init__.py#send_json))
+     The fresh map, the queue of waiting events, the tip, a
+     link state, the lines of a piece, a tree, a login, and the
+     word back from a writing, a compile, a new file, a fetch
+     or an iframe are not files on disk. The tool
+     writes them out as one block of JSON with its length in
+     front.
+     An answer longer than 1024 bytes goes packed small when
+     the browser can unpack it.
+     The fresh map also carries a mark made from its words.
+     When the browser shows the same mark, the map did not
+     change: the tool answers "not changed" and sends no map.
+     The fresh map also tells, for each human/human_<name>.json,
+     [the time it last changed](abs:compiler/cli/human/__init__.py#map_stamps), so the page sees
+     which link metadata changed.
+     To list the files of the fresh map, the tool keeps what
+     it found in each folder and looks again only in a folder
+     that changed, so a reload stays quick in a big project.
+
+  when you want to see the asks                           ([the mute](abs:compiler/cli/human/__init__.py#log_message))
+     human serve --log writes one line per knock.
+     Without it the tool stays silent, because one page load
+     is many knocks and they would flood your screen.
+
+  when a second project wants a door
+     The first serve holds door 8010. Type human serve in the
+     second project too: it [gives the project](abs:compiler/cli/human/__init__.py#hand_over) to
+     the first server and prints its own address, with its own
+     id. A project is given only from this machine; a knock
+     from another machine that gives a project is refused.
+     human serve --port 8011 takes door 8011 only when no
+     human server runs yet; when one runs, the project goes to
+     it, on the door that ~/.human/server.json names.
+:::
