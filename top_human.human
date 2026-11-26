@@ -7,7 +7,7 @@
     [abstraction](abs:compiler/cli/human/protocol.py#parse):
         in .human file starts with "::: <id>", stops at a line ":::"
         
-        [text] (abstraction link)
+        [text](abstraction link)
         [abstraction link](abs:compiler/cli/human/protocol.py#parse_link):
             [file path starts at the project root](abs:compiler/cli/human/protocol.py#local_path)
 
@@ -162,40 +162,7 @@ human --version:
         [server adds the project](abs:compiler/cli/human/__init__.py#add_project)
 
     #backward compatibility
-    [migrate project root human/](abs:compiler/cli/human/migrate.py#migrate):
-        
-        if old human/project.json:
-            [becomes a human file named after the project folder](abs:compiler/cli/human/migrate.py#Migration). 
-        
-        if human file text lives in human/human_<name>.json:
-            [each abstraction moves to <name>.human location saved in human.json](abs:compiler/cli/human/migrate.py#Migration) 
-            with its own ::: <id> block
-
-        #old human file model
-        for each explanation_<path>.json or abstraction_<path>.json:
-            [become <path>.human beside its code file](abs:compiler/cli/human/migrate.py#Migration)
-            for each abstraction:
-                a ::: <id> block
-                abstraction text goes in as text
-                if pin looks like [words] (<piece>):
-                    they become [words] (abs:<path>#<piece>)
-                if pin looks like [words] (e<id>:<words>):
-                    they become [words] (abs:<path>#<piece>) where the piece is what <words> in abstraction <id> of this map points at
-
-        if any old file was migrated:
-            for each abstraction in the .human files made by migration:
-                if pins look like [words] (<file>:<piece>):
-                    they become [words] (abs:<file>#<piece>)
-                if pins look like [words] (<file>:e<id>:<words>):
-                    they become [words] (abs:<file>#<piece>) where the piece is what <words> in abstraction <id> of <file> points at
-                if pins look like [words] (<file>):
-                    they become [words] (abs:<file>)
-            for each explanation_<path>.json and abstraction_<path>.json: delete
-
-        if human/human_<name>.json has abstraction text: remove it
-        
-
-
+    [migrate human project](abs:migration.human#1)     
 
     [printing the localhost web link](abs:compiler/cli/human/__init__.py#print_links)
     if not windows:

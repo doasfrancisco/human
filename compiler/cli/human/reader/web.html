@@ -490,6 +490,7 @@ function diskPart(f,pk){
   return null;
 }
 function partText(p){return !p?"":p.kind==="block"?p.body:p.text;}
+function baseOf(t){return (t||"").trim();}
 function diskText(f,pk){return partText(diskPart(f,pk));}
 
 function freeId(f){
@@ -515,7 +516,7 @@ function dropStaleDrafts(f){
       hit=true;
       return;
     }
-    if(!p||d.base!==HP.norm(partText(p))){
+    if(!p||d.base!==baseOf(partText(p))){
       setDraft(f.file,pk,null);
       if(here) editing=null;
       hit=true;
@@ -1304,7 +1305,7 @@ function header(){
   var f=cur&&files[cur.file], dirty=!!f&&differs(cur.file);
   document.getElementById("state").textContent=dirty?"save":"";
   var go=document.getElementById("go");
-  go.hidden=!(f&&f.human)||!dirty&&!(savedBy[cur.file]||[]).length&&!sending&&!tipHere();
+  go.hidden=!(f&&f.human);
   showTip();
   markWaiting();
 }
@@ -1440,7 +1441,7 @@ function keep(text){
   var disk=diskText(f,pk);
   if(text===disk){if(d) setDraft(file,pk,null);return;}
   if(d&&d.text===text) return;
-  setDraft(file,pk,{text:text,base:d?d.base:HP.norm(disk)});
+  setDraft(file,pk,{text:text,base:d?d.base:baseOf(disk)});
 }
 
 function keepBox(){
@@ -1527,7 +1528,7 @@ function save(only){
         if(only&&!o) return;
         var p=diskPart(f,pk);
         if(!p){setDraft(file,pk,null);return;}
-        setDraft(file,pk,{text:d.text,base:HP.norm(partText(p))});
+        setDraft(file,pk,{text:d.text,base:baseOf(partText(p))});
       });
       notice=x.j.output||""; bad=false;
       return pollQueue().then(function(){if(cur)render();return true;});
@@ -1648,7 +1649,7 @@ function deleteSend(){
     render();
     return;
   }
-  setDraft(x.file,x.id,{text:"",base:HP.norm(diskText(f,x.id)),deleted:true,prev:d?{text:d.text,base:d.base}:null});
+  setDraft(x.file,x.id,{text:"",base:baseOf(diskText(f,x.id)),deleted:true,prev:d?{text:d.text,base:d.base}:null});
   save(x.id).then(function(ok){
     var now=typed[k];
     if(ok){delete openSet[x.id];putPlace();return;}

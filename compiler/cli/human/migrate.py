@@ -15,13 +15,44 @@ KIND_MAP = {"retext": "edit", "map": "new", "expand": "edit", "delete": "delete"
 DROP_KEYS = ("name", "entry", "words", "map", "pins")
 PATH_RE = re.compile(r"^[^\s:]*[./][^\s:]*$")
 NEW_KINDS = ("new", "edit", "create", "delete", "link changed")
+HALF_RE = re.compile(r"[\ud800-\udfff]")
+BROKEN_RE = re.compile(r"[\ud800-\udfff]|[\u00c2\u00c3\u00e2][\u0080-\u00bf\u0152-\u2122]")
+
+
+def mend(text, count):
+    if not BROKEN_RE.search(text):
+        return text
+    try:
+        text = text.encode("cp1252", "surrogateescape").decode("utf-8")
+        count["fixed"] += 1
+        return text
+    except UnicodeError:
+        count["replaced"] += len(HALF_RE.findall(text))
+        return HALF_RE.sub("?", text)
+
+
+def mend_all(data, count):
+    if isinstance(data, str):
+        return mend(data, count)
+    if isinstance(data, list):
+        return [mend_all(x, count) for x in data]
+    if isinstance(data, dict):
+        return {k: mend_all(v, count) for k, v in data.items()}
+    return data
 
 
 def read_json(path):
     try:
-        return json.loads(protocol.read_text(path))
+        data = json.loads(protocol.read_text(path))
     except (OSError, ValueError):
         return None
+    count = {"fixed": 0, "replaced": 0}
+    data = mend_all(data, count)
+    if count["fixed"]:
+        print(f"warning: fixed broken characters in {path.name}")
+    if count["replaced"]:
+        print(f"warning: {count['replaced']} broken characters in {path.name} became ?; correct them in the reader")
+    return data
 
 
 def has_explanations(data):
@@ -257,19 +288,32 @@ class Migration:
         return out
 
     def write(self):
-        done = []
+        ready = []
         for key in sorted(self.sources, key=lambda k: self.sources[k]["dest"]):
             src = self.sources[key]
             dest = src["dest"]
             if (self.root / dest).exists():
                 self.keep_old(src, dest)
                 continue
-            text = protocol.render(self.items(key))
+            try:
+                text = protocol.render(self.items(key))
+                text.encode("utf-8")
+            except (ValueError, UnicodeError) as e:
+                print(f"warning: {src['path'].name} kept, not migrated: {e}")
+                continue
             try:
                 protocol.parse(text, dest)
             except ValueError as e:
                 print(f"warning: {e}")
-            protocol.atomic_write(self.root / dest, text)
+            ready.append((key, text))
+        done = []
+        for key, text in ready:
+            src = self.sources[key]
+            try:
+                protocol.atomic_write(self.root / src["dest"], text)
+            except OSError as e:
+                print(f"warning: {src['path'].name} kept, not migrated: {e}")
+                continue
             src["text"] = text
             done.append(key)
         for key in done:

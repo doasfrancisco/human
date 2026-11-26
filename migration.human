@@ -1,0 +1,44 @@
+::: 1
+# RULES
+
+if during migration [text has broken characters](abs:compiler/cli/human/migrate.py#mend):
+    [read as utf-8](abs:compiler/cli/human/migrate.py#mend)
+    if text no longer broken: use the fixed words and [show which file was fixed](abs:compiler/cli/human/migrate.py#read_json)
+    else: [put ? in place of each broken character](abs:compiler/cli/human/migrate.py#mend) and [show the file](abs:compiler/cli/human/migrate.py#read_json)
+    [make all .human files first, then write them](abs:compiler/cli/human/migrate.py#Migration.write)
+[one broken map never stops human serve](abs:compiler/cli/human/migrate.py#Migration.write): [keep its old file and tell the user](abs:compiler/cli/human/migrate.py#Migration.write)
+
+
+# MIGRATION
+
+if old human/project.json:
+    [becomes a human file named after the project folder](abs:compiler/cli/human/migrate.py#Migration). 
+
+if human file text lives in human/human_<name>.json:
+    [each abstraction moves to <name>.human location saved in human.json](abs:compiler/cli/human/migrate.py#Migration) 
+    with its own ::: <id> block
+
+#old human file model
+for each explanation_<path>.json or abstraction_<path>.json:
+    [become <path>.human beside its code file](abs:compiler/cli/human/migrate.py#Migration)
+    for each abstraction:
+        a ::: <id> block
+        abstraction text goes in as text
+        if pin looks like [words] (<piece>):
+            they become [words] (abs:<path>#<piece>)
+        if pin looks like [words] (e<id>:<words>):
+            they become [words] (abs:<path>#<piece>) where the piece is what <words> in abstraction <id> of this map points at
+
+if any old file was migrated:
+    for each abstraction in the .human files made by migration:
+        if pins look like [words] (<file>:<piece>):
+            they become [words] (abs:<file>#<piece>)
+        if pins look like [words] (<file>:e<id>:<words>):
+            they become [words] (abs:<file>#<piece>) where the piece is what <words> in abstraction <id> of <file> points at
+        if pins look like [words] (<file>):
+            they become [words] (abs:<file>)
+    for each explanation_<path>.json and abstraction_<path>.json: delete
+
+if human/human_<name>.json has abstraction text: remove it
+
+:::

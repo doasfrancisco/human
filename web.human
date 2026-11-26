@@ -180,7 +180,8 @@ use designs:
     "web: read human file, delete abstraction"
 
 [file text can be edited](abs:compiler/cli/human/reader/web.html#editorHtml)
-the text written is [kept in browser storage](abs:compiler/cli/human/reader/web.html#storeTyped) until save or until text changes in disk
+always [show compile button](abs:compiler/cli/human/reader/web.html#header)
+the text written is [kept in browser storage](abs:compiler/cli/human/reader/web.html#storeTyped) until save or until [text or links change in disk](abs:compiler/cli/human/reader/web.html#dropStaleDrafts)
 
 if text clicked: [show caret where clicked](abs:compiler/cli/human/reader/web.html#caretAt)
 
@@ -230,8 +231,8 @@ if [save clicked](abs:compiler/cli/human/reader/web.html#save) or ctrl + s:
 
     send [json request](abs:compiler/cli/human/__init__.py#read_body) to server
     [server writes file](abs:compiler/cli/human/cmd_watch.py#save_writing)
-    if cli refuses: refuse
 
+    if cli refuses: refuse
     if refused:
         [show the reason](abs:compiler/cli/human/reader/web.html#refusal)
         keep the text written
@@ -244,9 +245,6 @@ if [save clicked](abs:compiler/cli/human/reader/web.html#save) or ctrl + s:
 
     if .human file or an abstraction links to file saved:
         [mark .human file as not compiled](abs:compiler/cli/human/cmd_watch.py#mark_text)
-
-[show compile button](abs:compiler/cli/human/reader/web.html#header)
-
 
 
 # OPEN ABSTRACTION LINK
