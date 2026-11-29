@@ -64,9 +64,9 @@ human/human_<name>.json:
             hash at the last compile,
             download abstaction hash,
             current hash: file hash, human hash or the git hash
+:::
 
-
-
+::: 2
 # COMMANDS
 
 human --version: 
@@ -199,4 +199,10 @@ human --version:
 
 [human sync](abs:compiler/cli/human/sync.py#cmd_sync) <file> [<file> ...] [--source <file>#<abstraction id> ...]:
     syncs #sync.human
+:::
+
+::: 3
+[.human has text and links inside ::: blocks](abs:top_human.human#1)
+[a link state is calculate using their hash at the last compile and current hash](abs:top_human.human#1)
+[human cli commands](abs:top_human.human#2): init, serve, fetch, login, watch, ack, sync
 :::

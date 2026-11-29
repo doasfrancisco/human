@@ -63,7 +63,7 @@ puts the dots as soon as the tree stands
 [markWaiting](abs:compiler/cli/human/reader/web.html#markWaiting)
 puts a dot on those rows of the tree
 
-     shows each abstraction above the abstractions that link to it. same level: the earlier lines first   ([sorted](abs:compiler/cli/human/reader/web.html#sorted))
+     shows each abstraction below the abstractions that link to it. same level: the earlier lines first   ([sorted](abs:compiler/cli/human/reader/web.html#sorted))
      marks what still waits for claude          ([queuedMark](abs:compiler/cli/human/reader/web.html#queuedMark))
      says which place holds the box           ([isEditing](abs:compiler/cli/human/reader/web.html#isEditing))
      numbers the lines of a text              ([numbered](abs:compiler/cli/human/reader/web.html#numbered))

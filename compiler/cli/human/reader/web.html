@@ -607,7 +607,7 @@ function sorted(bs){
     });
     if(!moved) break;
   }
-  return bs.slice().sort(function(x,y){return depth[y.id]-depth[x.id]||x.open-y.open;});
+  return bs.slice().sort(function(x,y){return depth[x.id]-depth[y.id]||x.open-y.open;});
 }
 
 function topOf(order){

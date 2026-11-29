@@ -120,7 +120,7 @@ tip: --id, --words, --say, --clear;
     [syncs the abstractions a change of these files made stale](abs:sync.human#1)
 
 [human fetch](abs:compiler/cli/human/fetch.py#cmd_fetch) <link>, [human login](abs:compiler/cli/human/login.py#cmd_login) <link>
-    [download an abstraction link, log in to its site](abs:top_human.human#1)
+    [download an abstraction link, log in to its site](abs:top_human.human#2)
 
 [human watch / human ack <number>](abs:compiler/cli/human/cmd_watch.py)
     print every abstraction event ai harness has not compiled, one line each

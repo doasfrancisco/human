@@ -143,8 +143,8 @@ if file clicked:
 
     if .human file
         show the abstractions [in order](abs:compiler/cli/human/reader/web.html#sorted):
-            abstraction shows above each abstraction that links to it
-            abstraction that no abstraction links goes last
+            abstraction shows below each abstraction that links to it
+            abstraction that no abstraction links goes first
             if two abstractions have the same level: the one with earlier lines shows first
 
         if first time opened:
