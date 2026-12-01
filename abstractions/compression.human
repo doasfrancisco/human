@@ -1,0 +1,36 @@
+::: v4
+[logic compression algorithm v4](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#Ontology induction with rules)
+
+[v1](abs:abstractions/logic_compression/ontology_induction.human#1) gives the first half: the ontology of [GOI](abs:abstractions/papers/2607.16201v1.pdf). 
+the second half groups the outcomes by their cause and writes each group as one short rule
+
+ 
+[algorithm](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#Algorithm v4):
+    1. [find the main things](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#1. Find the main things): the things that the system works on. at most 3
+    2. [list what can happen to each](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#2. List what can happen to each main thing): each outcome and its condition, with file:line
+    3. [group the outcomes by their cause](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#3. Group the outcomes by their cause): the few conditions that explain most of the outcomes
+    4. [write the lines](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#4. Write the lines):
+        first line: what the system is for, and its main things
+        a group: "if <event>, then <what happens to the main thing>"
+        a sequence: "A → B → C"
+        names: a list
+    5. [keep each line short](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#5. Keep each line short): at most about 20 words. an exception or a list of causes goes to the level below
+    6. [use the words of the reader](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#6. Use the words of the reader): no new concepts
+    7. [remove the vague words](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#7. Remove the vague words): a noun is a thing that the reader can point at, a verb is an action on a main thing
+    8. [check each line against its outcomes](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#8. Check each line against its outcomes): if a line is false for one outcome, change it or move the exception down
+
+[output](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#Output):
+    compressed logic and the level below with the exceptions and causes that moved down
+
+
+[limits](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#Limits):
+    step 2 costs a lot of reading. a big project can have more than 100 outcomes
+    two persons can choose different main things, and then they get different summaries
+
+[why v4](abs:abstractions/ONTOLOGY_INDUCTION_V4.md#Why v4):
+    the lines of v1, v2 and v3 told the method or invented new words, for example "the owner of a case"
+    a list of facts is not a compression: in the test on outsourcing_latam, each line answered only its own question
+    a good line explains many outcomes
+    the test with 3 workers (outsourcing_latam, human, palini): the lines were too long, a project can have more than one main thing, "if … then" does not fit a sequence, and no step checked the lines
+
+:::

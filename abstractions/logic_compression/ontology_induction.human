@@ -1,0 +1,157 @@
+::: 1
+[.md file](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md) with [the algorithm that makes a short summary of a .human file](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md#Ontology induction for summaries)
+
+[from the paper generative ontology induction (GOI), arXiv 2607.16201](abs:abstractions/papers/2607.16201v1.pdf)
+
+[keep rule](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md#The keep rule) from §4.2 of the paper:
+    keep: class, property and dimension nodes
+    drop:
+        values: "leaves consumed by their parent dimensions"
+        relations: "realised as edge annotations"
+        constraints: "rules that hold over other nodes"
+    the paper uses it to score a document, not to write a summary
+
+[algorithm](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md#The algorithm):
+    1. [induce the typed graph](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md#1. Induce the typed graph) from the abstractions of the file, with the prompt of §3.3:
+        "the set of entities, dimensions, properties, and relationships that define this kind of document as a class"
+        node types: class, property, value, dimension, relation, constraint
+    2. [keep the structural nodes](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md#2. Keep the structural nodes) (§4.2). put the dimensions first (§3.4)
+    3. [write one line for each top node](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md#3. Write one line for each top node), from the pipeline view (§3.5):
+        dimension: its inputs. "<x> is calculated using <a> and <b>"
+        class: its parts. "<x> has <a> and <b> inside <c>"
+        group: its names. "<x>: <name>, <name>, ..."
+        process: its goal and its guard
+        each line links to the abstraction of its node
+    4. [score the lines](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md#4. Score the lines) with the node coverage score (§4):
+        NCS = structural nodes named in the summary / all structural nodes
+        if a dimension or a main class is missing: add a line for it
+
+[examples](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md#Examples):
+    [top_human.human](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md#top_human.human) gives its ::: 3:
+        .human has text and links inside ::: blocks
+        a link state is calculated using its hash at the last compile and its current hash
+        human cli commands: init, serve, fetch, login, watch, ack, sync
+        NCS 7/11. the 4 nodes not named are storage for the link state
+    [sync.human](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md#sync.human):
+        human sync finds the abstractions that link to a changed abstraction or piece, except the --source ones
+        a change is calculated using the snapshot at the hash at the last compile, or git HEAD, and the text now
+        one ai request updates the stale abstractions, and human checks the answer and tries again up to 4 times
+
+[limits](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION.md#Limits):
+    GOI needs many examples of one class. a .human file is one document: use the parts of one class, for example the 7 commands
+    the source code at github.com/cjsergienko/ontology-open answers 404. the full prompts are not available
+    an LLM can give other names and other detail each time
+:::
+
+::: v2
+[.md file](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md) with [v2 of the algorithm: a short summary of the logic in a .human file or in code](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#Ontology induction for logic)
+
+[v1](abs:abstractions/logic_compression/ontology_induction.human#1) with a new keep rule. [the paper](abs:abstractions/papers/2607.16201v1.pdf) is about text, not logic
+
+[why v2](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#Why v2):
+    the paper works for text: a document has parts, and a rule over the parts adds no new part
+    in logic, the constraints are frequently the main idea. for example the invariants of a b+ tree, or the limits of this algorithm
+    v1 drops each constraint, and the summary loses the rules and the warnings
+
+[keep rule v2](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#Keep rule v2):
+    keep: class, property, dimension, process and constraint nodes
+    drop:
+        values: the line of their dimension holds them
+        relations: the line of a node that they join holds them
+        a constraint that a kept line already holds, for example the inputs of a dimension or the guard of a process
+    keep a constraint if it is:
+        an invariant: it stays true after each process
+        a guard: it starts or stops a process
+        a limit: it tells the reader where the logic does not work
+
+[algorithm v2](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#Algorithm v2):
+    1. [induce the typed graph](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#1. Induce the typed graph) from the abstractions or the code
+        node types: class, property, value, dimension, relation, constraint, process
+        in code, a parser finds 4 types: a class or struct is a class, a field is a property, a public function is a process, a call or a pointer is a relation
+        the ai finds the dimensions, the values and the constraints, because the code does not name them
+    2. [keep the nodes](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#2. Keep the nodes) with the keep rule v2. order: dimensions, classes, processes, constraints
+    3. [write one line for each kept node](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#3. Write one line for each kept node):
+        dimension: "<x> is calculated using <a> and <b>"
+        class: "<x> has <a> and <b> inside <c>"
+        group: "<x>: <name>, <name>, ..."
+        process: "<actor> does <goal>, and does <step> if <guard>"
+        invariant: "<x> stays <state>, because <cause>"
+        limit: "<x> does not work for <y>. use <z>"
+        each line links to the abstraction or the piece of its node
+    4. [score the lines](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#4. Score the lines):
+        NCS = kept nodes named in the summary / all kept nodes
+        if a dimension, a main class or a kept constraint is missing: add a line for it
+
+[examples](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#Examples):
+    [b+ tree](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#B+ tree):
+        the fill of a node is calculated using its number of keys and the order of the tree
+        a b+ tree has keys and child pointers inside internal nodes, and keys and values inside leaves, and each leaf links to the next leaf
+        operations: search, insert, delete, range scan
+        insert puts the key in its leaf, and splits each full node up to the root
+        delete removes the key from its leaf, and borrows or merges each node with too few keys up to the root
+        the keys in each node stay in order, and all leaves stay at the same depth, because the tree grows and shrinks only at the root
+        NCS 14/15. v1 loses the last line
+    [ontology_induction.human ::: 1](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#ontology_induction.human) gets one more line, a limit:
+        GOI does not work for one document, and the LLM can give other names each time. use the parts of one class
+
+[limits](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V2.md#Limits):
+    an LLM can give other names and other detail each time
+    the line between an invariant and a detail is not always clear. if a reader of the summary can break the logic without the constraint, it is an invariant
+:::
+
+::: v3
+[.md file](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md) with [v3 of the algorithm: a short summary of text or code, one level at a time](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#Ontology induction with functions)
+
+[v1](abs:abstractions/logic_compression/ontology_induction.human#1) and [v2](abs:abstractions/logic_compression/ontology_induction.human#v2) use the graph of [GOI](abs:abstractions/papers/2607.16201v1.pdf). v3 uses an [olog, arXiv 1102.1889](abs:abstractions/papers/1102.1889.pdf): an ontology where each arrow is a function
+
+[why v3](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#Why v3):
+    the graph of GOI has no function with more than one input, and no place for a fact. thus v1 drops the constraints, and v2 needs a list of the constraints to keep
+    a good summary line is a function:
+        "a link state is calculated using its hash at the last compile and its current hash" is link state(hash at the last compile, current hash) -> state
+        "quicksort(a) -> a: the same elements, in order"
+    text and code have the same shape: types, functions between the types, and facts about the functions
+
+[olog](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#The olog):
+    type: a noun that has instances. for example link, hash, array
+    function: "each X has exactly one Y", or "Y is calculated using X1 ... Xn". the paper calls it an aspect
+    fact: what comes out for what goes in, or two paths that give the same answer. for example "the state is lit if the two hashes are the same"
+    a function with more inputs starts at a product type (§5.3)
+    the GOI nodes in an olog:
+        class: a type
+        property: a function from a type to one value
+        dimension: a function to a type with a few values
+        value: one value of that type
+        relation: a function between two types
+        constraint: a fact
+
+[algorithm v3](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#Algorithm v3):
+    1. [find the types](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#1. Find the types)
+    2. [find the functions](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#2. Find the functions). in code, the signatures. in text, the ai finds them
+    3. [find the facts](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#3. Find the facts). in code, the guards, the asserts and the tests. an example of an input and its output is also a fact
+    4. [hide the inside types](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#4. Hide the inside types):
+        the visible types are the inputs and the outputs of the public functions: the commands, the exported functions, or the algorithm itself
+        to hide a type, join the two functions through it into one function. for example link -> row in human.json -> hash at the last compile becomes link -> hash at the last compile
+        a fact that names a hidden type goes down a level with that type
+    5. [write the lines](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#5. Write the lines): one line for each function that stays, with its signature and what it does. its facts go below it as rules
+    the ai does steps 1 to 3. steps 4 and 5 are operations on the olog: one olog gives the same lines each time
+
+[levels](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#Levels):
+    ::: 3: only the inputs and the outputs of the public functions. one line for each function, no rules
+    ::: 2: one layer of types less hidden. each ::: 3 line with its inside functions and its rules below it
+    ::: 1: nothing hidden. the full text or the code
+
+[examples](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#Examples):
+    [quicksort](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#Quicksort) ::: 3:
+        quicksort(a) -> a: the same elements, in order
+    ::: 2:
+        quicksort(a, lo, hi): sorts a[lo..hi] in place
+            fewer than 2 elements: no change
+            else: partition, then quicksort a[lo..p-1] and a[p+1..hi]
+        partition(a, lo, hi) -> p: puts the pivot a[hi] at its final place p
+            a[lo..p-1] ≤ a[p] < a[p+1..hi]
+    [top_human.human](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#top_human.human) ::: 3 hides the target and the storage, and gives its 3 lines. the 4 storage nodes that v1 did not name are hidden on purpose
+
+[limits](abs:abstractions/logic_compression/ONTOLOGY_INDUCTION_V3.md#Limits):
+    the ai can find other types and functions each time. steps 4 and 5 then give other lines
+    step 4 needs the public functions. if a text has no command or exported function, use the algorithm or the process that the text tells about
+:::
