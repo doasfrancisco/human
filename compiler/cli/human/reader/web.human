@@ -97,7 +97,7 @@ reads the file again, puts the typed words in its text and sends it with the eta
 [compile](abs:compiler/cli/human/reader/web.html#compile)
 saves the file, then asks the server to compile it. if an abstraction link of the file is muted, locked or failed: shows its words
 
-     every three seconds asks for the events still waiting and the abstractions not compiled yet   ([pollQueue](abs:compiler/cli/human/reader/web.html#pollQueue))
+     every three seconds asks for the events still waiting and the abstractions not compiled yet. inside the home page, the home page asks for them   ([pollQueue](abs:compiler/cli/human/reader/web.html#pollQueue))
      opens a new abstraction with the next free id. for a code file, in <file>.human with a link to the file   ([newAbstraction](abs:compiler/cli/human/reader/web.html#newAbstraction))
      after "delete <id>?" is confirmed, deletes the abstraction and saves. if refused: puts it back   ([deleteSend](abs:compiler/cli/human/reader/web.html#deleteSend))
 

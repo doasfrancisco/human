@@ -26,7 +26,7 @@ from . import cmd_watch, credentials, fetch, helpers, login, migrate, pieces, pr
 from .protocol import IGNORE_DIRS, is_ignored, write_files
 
 PKG = Path(__file__).parent
-READER = ("web.html", "trees.js", "shiki.js", "protocol.js")
+READER = ("web.html", "home.html", "trees.js", "shiki.js", "protocol.js")
 
 DESTINATIONS = {
     "claude": Path.home() / ".claude" / "skills",
@@ -349,6 +349,38 @@ def project_root(pid):
     if root is None or not (root / "human" / "human.json").is_file():
         return None
     return root
+
+
+def project_rows():
+    home = str(Path.home())
+    rows = []
+    for pid, root in read_projects().items():
+        if not (root / "human" / "human.json").is_file():
+            continue
+        try:
+            m = fresh_map(root)
+        except (OSError, ValueError):
+            continue
+        if m.get("project") not in (None, pid):
+            continue
+        files = m["files"]
+        q = cmd_watch.pending(root)
+        where = str(root)
+        rows.append({"id": pid, "name": root.name,
+                     "root": "~" + where[len(home):] if where.startswith(home + os.sep) else where,
+                     "human": sum(1 for f in files if f.endswith(protocol.SUFFIX)),
+                     "not_compiled": len(q["not_compiled"]), "waiting": len(q["pending"]), "done": q["done"]})
+    rows.sort(key=lambda r: (r["name"].lower(), r["id"]))
+    return rows
+
+
+def queues(ids):
+    out = {}
+    for pid in ids:
+        root = project_root(pid)
+        if root is not None:
+            out[pid] = cmd_watch.pending(root)
+    return out
 
 
 def deploy_reader():
@@ -722,8 +754,19 @@ class FreshHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         self.raw_path = self.path
-        if self.path.split("?")[0] == "/human/hello":
+        bare = self.path.split("?")[0]
+        if bare == "/human/hello":
             self.send_json(200, {"human": updater.version()})
+            return
+        if bare == "/":
+            self.send_static(updater.HOME / "home.html")
+            return
+        if bare == "/human/projects":
+            self.send_json(200, {"projects": project_rows()})
+            return
+        if bare == "/human/queue":
+            ids = (parse_qs(urlsplit(self.path).query).get("ids") or [""])[0]
+            self.send_json(200, queues([i for i in ids.split(",") if i][:64]))
             return
         pid, root, path = self.project()
         if root is None:

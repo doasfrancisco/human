@@ -1,6 +1,6 @@
 [project]
 name = "humanlang"
-version = "0.0.148"
+version = "0.0.150"
 description = "The human programming language: compile a free-text abstraction into code, or decompile code into a telling, with every word tied to real lines"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
@@ -23,7 +23,7 @@ build-backend = "setuptools.build_meta"
 packages = ["human"]
 
 [tool.setuptools.package-data]
-human = ["reader/web.html", "reader/trees.js", "reader/shiki.js", "reader/protocol.js", "skills/*/SKILL.md"]
+human = ["reader/web.html", "reader/home.html", "reader/trees.js", "reader/shiki.js", "reader/protocol.js", "skills/*/SKILL.md"]
 
 [tool.setuptools.exclude-package-data]
 human = ["*.human", "**/*.human", "reader/*.human"]

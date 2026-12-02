@@ -1574,22 +1574,31 @@ function compile(){
   });
 }
 
-function pollQueue(){
-  return fetch("server/queue",{cache:"no-store"}).then(function(r){return r.json();}).then(function(q){
-    var by={}, saved={};
-    (q.pending||[]).forEach(function(x){(by[x.file]=by[x.file]||[]).push(String(x.id));});
-    (q.not_compiled||[]).forEach(function(x){if(!x.seq)(saved[x.file]=saved[x.file]||[]).push(String(x.id));});
-    var same=JSON.stringify(by)===JSON.stringify(pendingBy)&&JSON.stringify(saved)===JSON.stringify(savedBy);
-    var gone=Object.keys(pendingBy).filter(function(n){return !by[n];});
-    pendingBy=by; savedBy=saved;
-    if(same) return;
-    gone.forEach(function(n){
-      if(files[n]) loadText(n).then(function(ch){if(ch&&cur&&cur.file===n&&!editing) render();});
-    });
-    if(cur&&!editing) render(); else if(cur) header(); else markWaiting();
-  }).catch(function(){});
+function homeOf(){
+  try{return window.parent!==window&&window.parent.humanHome&&window.parent.humanPoll?window.parent:null;}catch(e){return null;}
 }
-setInterval(pollQueue,3000);
+
+function pollQueue(){
+  var home=homeOf();
+  if(home) return Promise.resolve(home.humanPoll()).catch(function(){});
+  return fetch("server/queue",{cache:"no-store"}).then(function(r){return r.json();}).then(applyQueue).catch(function(){});
+}
+
+function applyQueue(q){
+  var by={}, saved={};
+  (q.pending||[]).forEach(function(x){(by[x.file]=by[x.file]||[]).push(String(x.id));});
+  (q.not_compiled||[]).forEach(function(x){if(!x.seq)(saved[x.file]=saved[x.file]||[]).push(String(x.id));});
+  var same=JSON.stringify(by)===JSON.stringify(pendingBy)&&JSON.stringify(saved)===JSON.stringify(savedBy);
+  var gone=Object.keys(pendingBy).filter(function(n){return !by[n];});
+  pendingBy=by; savedBy=saved;
+  if(same) return;
+  gone.forEach(function(n){
+    if(files[n]) loadText(n).then(function(ch){if(ch&&cur&&cur.file===n&&!editing) render();});
+  });
+  if(cur&&!editing) render(); else if(cur) header(); else markWaiting();
+}
+window.humanQueue=applyQueue;
+setInterval(function(){if(!homeOf()) pollQueue();},3000);
 
 function newAbstraction(){
   if(!cur||sending) return;

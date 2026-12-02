@@ -57,7 +57,7 @@ tip: --id, --words, --say, --clear;
     
     [the server running on port <number>](abs:compiler/cli/human/__init__.py#FreshHandler), serves:
         /<project>/..., a file of that project as it is on disk
-        /<project>/human/web.html, trees.js, shiki.js and protocol.js [from ~/.human](abs:compiler/cli/human/__init__.py#deploy_reader)
+        /<project>/human/web.html, home.html, trees.js, shiki.js and protocol.js [from ~/.human](abs:compiler/cli/human/__init__.py#deploy_reader)
         /human/human.json, [rebuilt](abs:compiler/cli/human/__init__.py#fresh_map) on every request, with [the time each human/human_<name>.json last changed](abs:compiler/cli/human/__init__.py#map_stamps)
         /human/server/queue, the updates that are not worked yet by the ai harness.
         /human/server/tip, the tip that [human tip](abs:compiler/cli/human/__init__.py#cmd_tip) saved
@@ -68,6 +68,9 @@ tip: --id, --words, --say, --clear;
         /human/tree?root=, [the files and folders of a project folder or of human/abs/..., with its manifest](abs:compiler/cli/human/__init__.py#tree_of)
         /human/login?id=, [the state of a login](abs:compiler/cli/human/__init__.py#get_login)
         /human/hello, with no project, the version of human
+        /, with no project, the home page home.html from ~/.human
+        /human/projects, with no project, [the list of projects](abs:compiler/cli/human/__init__.py#project_rows)
+        /human/queue?ids=, with no project, [the queue of each project named](abs:compiler/cli/human/__init__.py#queues), 64 at most
     
     the server takes [as JSON](abs:compiler/cli/human/__init__.py#read_body):
         1. a save from the reader                — the name of a file, its text and the
@@ -226,6 +229,10 @@ tip: --id, --words, --say, --clear;
   │     A knock for /human/hello, with no project, gets the
   │     version of the tool, so a new serve knows a human
   │     server stands at the door.
+  │     A knock for the bare address /, with no project, gets
+  │     the home page from the tool's own folder. The home page
+  │     asks for [the list of projects](abs:compiler/cli/human/__init__.py#project_rows), and for
+  │     [the queues of many projects](abs:compiler/cli/human/__init__.py#queues) in one knock.
   │
   ●  the reader sends a writing back
   │     In the reader you can write yourself: the words of a
